@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Traumuhr</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { --blue: #007bff; --bg: #f4f4f9; }
+    body {
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      margin: 0; padding: 24px;
+      display: flex; flex-direction: column; align-items: center;
+      min-height: 100vh; color: #333; text-align: center;
+    }
+    h1 { color: var(--blue); margin: 16px 0 24px; }
+    .btn {
+      display: block; width: 100%; max-width: 320px; padding: 18px;
+      text-decoration: none; color: white; background: var(--blue);
+      border-radius: 14px; font-size: 1.15em; font-weight: bold;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1); margin-bottom: 12px;
+      border: none; cursor: pointer; font-family: inherit;
+    }
+    .btn:disabled { opacity: 0.55; }
+    .btn-danger { background: #b33; }
+    .btn-danger:disabled { opacity: 0.6; cursor: wait; }
+    .btn-lang { background: #455a64; font-size: 1em; padding: 14px; }
+    .hint {
+      display: none; width: 100%; max-width: 320px; margin: 0 0 18px;
+      padding: 14px 16px; background: #fff8e6; border: 1px solid #f0d78c;
+      border-radius: 12px; color: #5c4a00; font-size: 0.95em; text-align: left; line-height: 1.45;
+    }
+    .hint strong { display: block; margin-bottom: 6px; color: #8a6d00; }
+    .portrait {
+      margin: 72px 0 0;
+      width: min(160px, 42vw);
+      height: min(200px, 52vw);
+      object-fit: cover;
+      object-position: center top;
+      border-radius: 50%;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+    }
+  </style>
+  <script src="/i18n.js"></script>
+</head>
+<body>
+  <h1 data-i18n="index.title">Traumuhr</h1>
+  <div class="hint" id="apHint">
+    <strong data-i18n="hint.setup_title">Setup-Modus (kein Heim-WLAN)</strong>
+    <span data-i18n="index.hint.setup_body">Heimnetz nicht erreichbar oder Zugangsdaten falsch. Bitte unter WLAN SSID und Passwort eintragen, dann Speichern &amp; Neustart.</span>
+  </div>
+  <!-- Reihenfolge wie Hub am Display -->
+  <button type="button" class="btn" id="btnUhr" data-i18n="index.btn.traumuhr">Traumuhr</button>
+  <button type="button" class="btn" id="btnMedia" data-i18n="index.btn.multimedia">Music</button>
+  <a class="btn" id="btnWlan" href="/wlan" data-i18n="nav.wlan">WiFi</a>
+  <button type="button" class="btn btn-danger" id="btnShutdown" data-i18n="index.btn.shutdown">Ausschalten</button>
+  <button type="button" class="btn btn-lang" id="btnLang">English</button>
+  <img class="portrait" src="/portrait.png" alt="" width="360" height="360">
+  <script>
+    document.getElementById('btnLang').onclick = () => {
+      if (window.TraumI18n) TraumI18n.toggle();
+    };
+
+    async function hubGoto(app) {
+      const body = JSON.stringify({ app: app });
+      try {
+        const blob = new Blob([body], { type: 'application/json' });
+        if (navigator.sendBeacon) navigator.sendBeacon('/hub-boot/goto', blob);
+      } catch (e) {}
+      const opts = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body,
+        cache: 'no-store',
+        keepalive: true,
+      };
+      try {
+        const r = await Promise.race([
+          fetch('/hub-boot/goto', opts),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('t')), 800)),
+        ]);
+        if (r && r.ok) return true;
+      } catch (e) {}
+      return false;
+    }
+
+    function setBusy(on) {
+      ['btnUhr', 'btnMedia'].forEach((id) => {
+        const b = document.getElementById(id);
+        if (b) b.disabled = !!on;
+      });
+    }
+
+    async function waitTraumApi(ms) {
+      const t0 = Date.now();
+      while (Date.now() - t0 < ms) {
+        try {
+          const r = await fetch('/api/status', { cache: 'no-store' });
+          if (r && r.ok) return true;
+        } catch (e) {}
+        await new Promise((res) => setTimeout(res, 350));
+      }
+      return false;
+    }
+
+    async function openApp(app, href) {
+      setBusy(true);
+      await hubGoto(app);
+      if (app === 'traumuhr') await waitTraumApi(12000);
+      if (href) location.href = href;
+      else setBusy(false);
+    }
+
+    document.getElementById('btnUhr').onclick = () => openApp('traumuhr', '/uhr?v=' + Date.now());
+    document.getElementById('btnMedia').onclick = () => {
+      const href = 'http://' + location.hostname + ':8081/';
+      openApp('multimedia', href);
+    };
+
+    hubGoto('menu');
+
+    async function refreshHint() {
+      try {
+        const d = await (await fetch('/api/getStatus')).json();
+        document.getElementById('apHint').style.display = d.ap_active ? 'block' : 'none';
+      } catch (e) {}
+    }
+    refreshHint();
+    setInterval(refreshHint, 3000);
+
+    document.getElementById('btnShutdown').onclick = async () => {
+      const t = (k) => (window.TraumI18n ? TraumI18n.t(k) : k);
+      if (!confirm(t('index.shutdown.confirm'))) return;
+      const btn = document.getElementById('btnShutdown');
+      btn.disabled = true;
+      btn.textContent = t('index.shutdown.busy');
+      try {
+        await fetch('/api/shutdown', { method: 'POST' });
+      } catch (e) {}
+    };
+  </script>
+</body>
+</html>

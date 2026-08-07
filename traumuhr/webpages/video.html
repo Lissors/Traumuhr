@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Zifferblatt-Video</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { --blue: #007bff; --bg: #f4f4f9; --green: #28a745; }
+    body {
+      font-family: Arial, sans-serif; background: var(--bg); margin: 0;
+      padding: 20px; display: flex; flex-direction: column; align-items: center;
+      min-height: 100vh; color: #333;
+    }
+    h2 { color: var(--blue); margin: 8px 0 16px; }
+    .card {
+      background: white; padding: 18px; border-radius: 15px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: calc(100% - 40px);
+      max-width: 360px; margin-bottom: 16px;
+    }
+    .tile h3 {
+      margin: 0 0 12px; font-size: 0.85rem; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--blue); text-align: left;
+    }
+    .brow {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px;
+      align-items: center; margin-bottom: 8px; font-size: 14px; text-align: left;
+    }
+    .brow label { color: #555; margin: 0; }
+    .brow.full { grid-template-columns: 1fr auto; }
+    input[type=time], input[type=number] {
+      width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 8px;
+      font-size: 15px; background: #fff;
+    }
+    input[type=number] { max-width: 88px; }
+    .phase {
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee;
+      font-size: 13px; color: #666; text-align: left;
+    }
+    .phase strong { color: #333; }
+    .cur { font-size: 0.95em; color: #555; margin-bottom: 12px; word-break: break-all; }
+    .modes {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 14px;
+    }
+    .modes button {
+      border: 1px solid #ccc; background: #f7f7f7; border-radius: 10px;
+      padding: 10px 6px; font-size: 13px; font-weight: bold; cursor: pointer; color: #333;
+      text-align: center;
+    }
+    .modes button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .hint { font-size: 12px; color: #888; margin: -6px 0 12px; text-align: left; }
+    .auto-row {
+      display: none; align-items: center; gap: 10px; margin: 0 0 14px;
+      text-align: left; font-size: 14px;
+    }
+    .auto-row.show { display: flex; }
+    .auto-row label { margin: 0; flex: 1; }
+    .auto-row select {
+      flex: 1.2; padding: 10px; border: 1px solid #ccc; border-radius: 8px;
+      font-size: 15px; background: #fff;
+    }
+    .item {
+      border: 1px solid #ddd; border-radius: 12px; margin-bottom: 10px;
+      overflow: hidden; background: #fff;
+    }
+    .item.active { border-color: var(--blue); box-shadow: 0 0 0 2px #e8f2ff; }
+    .item-head {
+      display: flex; gap: 10px; align-items: center; padding: 10px;
+    }
+    .thumb {
+      width: 56px; height: 56px; border-radius: 10px; object-fit: cover;
+      background: #111; flex-shrink: 0; border: 1px solid #ddd;
+    }
+    .item-head button.sel {
+      flex: 1; text-align: center; border: none; background: transparent;
+      font-size: 15px; cursor: pointer; padding: 4px 2px; min-width: 0;
+    }
+    .item-head .nick { font-weight: bold; display: block; }
+    .item-head .file { font-size: 12px; color: #888; word-break: break-all; }
+    .item-head .edit {
+      border: 1px solid #ddd; background: #f7f7f7; border-radius: 8px;
+      padding: 8px 10px; cursor: pointer; font-size: 13px; text-align: center;
+    }
+    .editor { display: none; padding: 0 12px 14px; border-top: 1px solid #eee; }
+    .editor.open { display: block; }
+    label { display: block; font-size: 13px; color: #555; margin: 10px 0 4px; text-align: left; }
+    input[type=text] {
+      width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px;
+    }
+    input[type=text]:disabled { background: #eee; color: #777; }
+    .colors { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center; }
+    .colors label { margin: 0; }
+    input[type=color] {
+      width: 48px; height: 36px; border: 1px solid #ccc; border-radius: 8px; padding: 0; background: #fff;
+    }
+    .toggle {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 12px; font-size: 14px; font-weight: bold;
+    }
+    .btn-save {
+      width: 100%; margin-top: 14px; padding: 12px; border: none; border-radius: 10px;
+      background: var(--blue); color: #fff; font-weight: bold; font-size: 1em; cursor: pointer;
+      text-align: center;
+    }
+    .btn-save.ok { background: var(--green); }
+    .btn-back {
+      background: var(--blue); color: #fff; border: none; border-radius: 10px;
+      padding: 15px; width: calc(100% - 40px); max-width: 360px; font-size: 1.1em;
+      font-weight: bold; cursor: pointer; margin-bottom: 20px; text-align: center;
+    }
+    .msg { min-height: 1.2em; color: #666; font-size: 0.9em; margin-top: 8px; }
+  </style>
+  <script src="/i18n.js"></script>
+</head>
+<body>
+  <h2 data-i18n="video.title">Zifferblatt-Video</h2>
+
+  <div class="card tile" id="brightTile">
+    <h3 data-i18n="video.bright.title">Display-Helligkeit</h3>
+    <div class="brow">
+      <label data-i18n="label.active_from">Aktiv von</label>
+      <input type="time" id="dayFrom" value="07:00">
+    </div>
+    <div class="brow">
+      <label data-i18n="label.active_to">Aktiv bis</label>
+      <input type="time" id="dayTo" value="22:00">
+    </div>
+    <div class="brow full">
+      <label data-i18n="video.bright.day_pct">Helligkeit aktiv %</label>
+      <input type="number" id="dayPct" min="0" max="100" step="1" value="100">
+    </div>
+    <div class="brow full">
+      <label data-i18n="video.bright.night_pct">Helligkeit dunkel % (0 = Panel echt aus)</label>
+      <input type="number" id="nightPct" min="0" max="100" step="1" value="0">
+    </div>
+    <div class="phase" id="phaseInfo">–</div>
+    <div class="phase" id="brightNow">–</div>
+    <button class="btn-save" type="button" id="btnBright" data-i18n="action.save">Speichern</button>
+  </div>
+
+  <div class="card">
+    <div class="cur"><span data-i18n="video.active_prefix">Aktiv:</span> <strong id="cur">–</strong></div>
+    <div class="modes">
+      <button type="button" data-mode="hand" id="mHand" data-i18n="video.mode.hand">Hand</button>
+      <button type="button" data-mode="0" id="m0" data-i18n="video.mode.zero">0</button>
+      <button type="button" data-mode="auto" id="mAuto" data-i18n="video.mode.auto">Automatik</button>
+    </div>
+    <div class="hint" id="modeHint"></div>
+    <div class="auto-row" id="autoRow">
+      <label for="autoInterval" data-i18n="video.auto_interval">Wechselzeit (Minuten)</label>
+      <select id="autoInterval"></select>
+    </div>
+    <div id="list"></div>
+    <p class="msg" id="msg"></p>
+  </div>
+  <button class="btn-back" onclick="location.href='/uhr'" data-i18n="nav.back">Zurück</button>
+<script>
+function T(k){ return (window.TraumI18n && TraumI18n.t) ? TraumI18n.t(k) : k; }
+let openEdit = null;
+const PUR = '__pur__';
+
+function esc(s){
+  return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function fillIntervalSelect(choices, current){
+  const sel = document.getElementById('autoInterval');
+  const cur = String((current != null && current !== '') ? current : 60);
+  sel.innerHTML = '';
+  (choices || []).forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = String(m);
+    opt.textContent = m + ' ' + T('video.min_suffix');
+    if (String(m) === cur) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function setModeUi(mode, intervalMin, choices){
+  document.querySelectorAll('.modes button').forEach(b => {
+    b.classList.toggle('on', b.dataset.mode === mode);
+  });
+  const hints = {
+    hand: T('video.hint.hand'),
+    '0': T('video.hint.zero'),
+    auto: T('video.hint.auto'),
+  };
+  document.getElementById('modeHint').textContent = hints[mode] || '';
+  document.getElementById('autoRow').classList.toggle('show', mode === 'auto');
+  if (choices) fillIntervalSelect(choices, intervalMin);
+}
+
+async function setMode(mode){
+  const msg = document.getElementById('msg');
+  msg.textContent = T('video.mode_set') + '…';
+  const r = await fetch('/api/video', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({mode}),
+  });
+  const j = await r.json();
+  msg.textContent = r.ok ? (T('video.mode_set') + ' ' + mode) : (j.error || T('action.error'));
+  refresh();
+}
+
+async function setIntervalMin(min){
+  const msg = document.getElementById('msg');
+  msg.textContent = T('video.interval_set') + '…';
+  const r = await fetch('/api/video', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({auto_interval_min: Number(min)}),
+  });
+  const j = await r.json();
+  const shown = (j.auto_interval_min != null) ? j.auto_interval_min : min;
+  msg.textContent = r.ok
+    ? (T('video.interval_set') + ' ' + shown + ' ' + T('video.min_suffix'))
+    : (j.error || T('action.error'));
+  refresh();
+}
+
+async function refresh() {
+  const j = await (await fetch('/api/status')).json();
+  const mode = j.video_mode || 'hand';
+  setModeUi(mode, j.auto_interval_min, j.auto_interval_choices);
+  const activeTheme = j.theme || {};
+  const label = (activeTheme.nick || j.video || '–');
+  let extra = ' · ' + mode;
+  if (mode === 'auto') {
+    const iv = (j.auto_interval_min != null) ? j.auto_interval_min : 60;
+    extra += ' / ' + iv + ' ' + T('video.min_suffix');
+  }
+  if (j.video && j.video !== PUR) extra += ' (' + j.video + ')';
+  document.getElementById('cur').textContent = label + extra;
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  for (const v of j.videos) {
+    const isPur = !!v.pur || v.file === PUR;
+    const active = v.file === j.video || (isPur && (j.video === PUR || !j.video));
+    const wrap = document.createElement('div');
+    wrap.className = 'item' + (active ? ' active' : '');
+    const fileLabel = isPur ? T('video.no_video') : v.file;
+    wrap.innerHTML =
+      '<div class="item-head">' +
+        '<img class="thumb" alt="" loading="lazy" src="/api/thumb?video=' + encodeURIComponent(v.file) + '&v=' + encodeURIComponent(v.rev || 0) + '">' +
+        '<button class="sel" type="button">' +
+          '<span class="nick">' + esc(v.nick) + '</span>' +
+          '<span class="file">' + esc(fileLabel) + '</span>' +
+        '</button>' +
+        '<button class="edit" type="button">' + esc(T('video.edit')) + '</button>' +
+      '</div>' +
+      '<div class="editor' + (openEdit === v.file ? ' open' : '') + '" data-file="' + esc(v.file) + '">' +
+        '<label>' + esc(T('video.nick')) + '</label>' +
+        '<input type="text" class="nick-in" value="' + esc(v.nick) + '"' + (isPur ? ' disabled' : '') + '>' +
+        '<div class="colors">' +
+          '<label>' + esc(T('video.color.hand')) + '</label><input type="color" class="hand" value="' + esc(v.hand) + '">' +
+          (isPur
+            ? '<label>' + esc(T('video.color.dial_bg')) + '</label><input type="color" class="dial_bg" value="' + esc(v.dial_bg || '#000000') + '">'
+            : '') +
+          '<label>' + esc(T('video.color.bob')) + '</label><input type="color" class="bob" value="' + esc(v.bob) + '">' +
+          '<label>' + esc(T('video.color.rod')) + '</label><input type="color" class="rod" value="' + esc(v.rod) + '">' +
+          '<label>' + esc(T('video.color.pend_bg')) + '</label><input type="color" class="pend_bg" value="' + esc(v.pend_bg) + '">' +
+        '</div>' +
+        '<div class="toggle"><span>' + esc(T('video.numerals')) + '</span>' +
+          '<input type="checkbox" class="numerals"' + (v.numerals ? ' checked' : '') + '>' +
+        '</div>' +
+        '<button class="btn-save" type="button">' + esc(T('action.save')) + '</button>' +
+      '</div>';
+    wrap.querySelector('.sel').onclick = () => select(v.file);
+    wrap.querySelector('.thumb').onclick = () => select(v.file);
+    wrap.querySelector('.edit').onclick = () => {
+      openEdit = (openEdit === v.file) ? null : v.file;
+      refresh();
+    };
+    const ed = wrap.querySelector('.editor');
+    wrap.querySelector('.btn-save').onclick = () => saveTheme(ed);
+    list.appendChild(wrap);
+  }
+}
+
+async function select(name) {
+  const msg = document.getElementById('msg');
+  msg.textContent = 'Wechsle…';
+  const r = await fetch('/api/video', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({video: name}),
+  });
+  const j = await r.json();
+  msg.textContent = r.ok
+    ? (T('video.active_prefix') + ' ' + (j.theme && j.theme.nick ? j.theme.nick : j.video))
+    : (j.error || T('action.error'));
+  refresh();
+}
+
+async function saveTheme(ed) {
+  const file = ed.dataset.file;
+  const btn = ed.querySelector('.btn-save');
+  const body = {
+    video: file,
+    nick: ed.querySelector('.nick-in').value.trim(),
+    hand: ed.querySelector('.hand').value,
+    bob: ed.querySelector('.bob').value,
+    rod: ed.querySelector('.rod').value,
+    pend_bg: ed.querySelector('.pend_bg').value,
+    numerals: ed.querySelector('.numerals').checked,
+  };
+  const dialBg = ed.querySelector('.dial_bg');
+  if (dialBg) body.dial_bg = dialBg.value;
+  btn.textContent = T('action.saving');
+  const r = await fetch('/api/theme', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body),
+  });
+  const j = await r.json();
+  if (r.ok) {
+    btn.textContent = T('action.ok');
+    btn.classList.add('ok');
+    document.getElementById('msg').textContent = T('action.save') + ': ' + (j.theme.nick || file);
+    setTimeout(() => { btn.textContent = T('action.save'); btn.classList.remove('ok'); }, 1500);
+    refresh();
+  } else {
+    btn.textContent = T('action.error');
+    document.getElementById('msg').textContent = j.error || T('action.error');
+    setTimeout(() => { btn.textContent = T('action.save'); }, 1500);
+  }
+}
+
+function updatePhaseHint(){
+  const from = document.getElementById('dayFrom').value || '07:00';
+  const to = document.getElementById('dayTo').value || '22:00';
+  const dp = document.getElementById('dayPct').value;
+  const np = document.getElementById('nightPct').value;
+  document.getElementById('phaseInfo').innerHTML =
+    '<strong>' + T('video.phase.day') + ':</strong> ' + from + ' – ' + to + ' · ' + dp + '%<br>' +
+    '<strong>' + T('video.phase.night') + ':</strong> ' + to + ' – ' + from + ' · ' +
+    (Number(np) <= 0 ? '0%' : (np + '%'));
+}
+
+function pctOr(v, fallback){
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : fallback;
+}
+
+async function loadBright(fillForm){
+  try {
+    const d = await (await fetch('/api/brightness')).json();
+    if (fillForm) {
+      document.getElementById('dayFrom').value = d.day_from || '07:00';
+      document.getElementById('dayTo').value = d.day_to || '22:00';
+      document.getElementById('dayPct').value = String(pctOr(d.day_pct, 100));
+      // 0 must not fall back to old default 20
+      document.getElementById('nightPct').value = String(pctOr(d.night_pct, 0));
+      updatePhaseHint();
+    }
+    const now = document.getElementById('brightNow');
+    if (now) {
+      const panel = d.panel_off ? (' · ' + T('video.panel_off')) : '';
+      now.innerHTML =
+        '<strong>' + (d.phase === 'hell' ? T('video.now.day') : T('video.now.night')) + '</strong> · ' +
+        (Number(d.pct) <= 0 ? '0%' : (d.pct + '%')) + panel;
+    }
+  } catch (e) {}
+}
+
+async function saveBright(){
+  const btn = document.getElementById('btnBright');
+  btn.textContent = T('action.saving');
+  const body = {
+    day_from: document.getElementById('dayFrom').value,
+    day_to: document.getElementById('dayTo').value,
+    day_pct: pctOr(document.getElementById('dayPct').value, 100),
+    night_pct: pctOr(document.getElementById('nightPct').value, 0),
+    panel_power: true, // bei 0% immer Panel echt aus
+  };
+  const r = await fetch('/api/brightness', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body),
+  });
+  if (r.ok) {
+    btn.textContent = T('action.ok');
+    btn.classList.add('ok');
+    loadBright(true);
+    setTimeout(() => { btn.textContent = T('action.save'); btn.classList.remove('ok'); }, 1500);
+  } else {
+    btn.textContent = T('action.error');
+    setTimeout(() => { btn.textContent = T('action.save'); }, 1500);
+  }
+}
+
+document.querySelectorAll('.modes button').forEach(b => {
+  b.onclick = () => setMode(b.dataset.mode);
+});
+document.getElementById('autoInterval').onchange = (e) => setIntervalMin(e.target.value);
+['dayFrom','dayTo','dayPct','nightPct'].forEach(id => {
+  document.getElementById(id).addEventListener('input', updatePhaseHint);
+});
+document.getElementById('btnBright').onclick = saveBright;
+
+(async () => {
+  if (window.TraumI18n) await TraumI18n.init();
+  loadBright(true);
+  refresh();
+  setInterval(() => { if (!openEdit) refresh(); }, 3000);
+  setInterval(() => loadBright(false), 5000);
+})();
+</script>
+</body>
+</html>

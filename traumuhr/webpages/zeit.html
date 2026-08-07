@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Zeit &amp; Ntfy</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --blue: #007bff;
+      --bg: #f4f4f9;
+      --green: #28a745;
+      --red: #dc3545;
+    }
+    body {
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      margin: 0;
+      padding: 0;
+      padding-top: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .card {
+      background: white;
+      padding: 25px;
+      border-radius: 15px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      width: calc(100% - 40px);
+      max-width: 320px;
+      margin-bottom: 20px;
+    }
+    input[type="text"], input[type="password"], input[type="time"], select {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 16px;
+      background: #fff;
+    }
+    .btn {
+      background: var(--blue);
+      width: 100%;
+      padding: 15px;
+      border-radius: 10px;
+      font-size: 1.1em;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+      color: white;
+      margin-top: 5px;
+      text-align: center;
+    }
+    .btn-test { margin-top: 10px; }
+    .btn-back { max-width: 320px; width: calc(100% - 40px); margin-bottom: 20px; background: var(--blue); }
+    hr { width: 100%; border: 0; height: 1px; background: #ddd; margin: 25px 0; }
+    h3 { text-align: left; margin: 0 0 10px 0; font-size: 1.1em; color: #333; width: 100%; }
+    h4 { margin: 10px 0 2px 0; color: #555; font-size: 14px; text-align: left; width: 100%; }
+    #customTzArea { display: none; }
+    .btn-saving { background: #888 !important; cursor: not-allowed; }
+    .btn-ok { background: var(--green) !important; }
+    .btn-err { background: var(--red) !important; }
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center;
+      width: 100%; margin: 10px 0; font-weight: bold; color: #333;
+    }
+    .switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #ccc; transition: .4s; border-radius: 28px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 20px; width: 20px;
+      left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%;
+    }
+    input:checked + .slider { background-color: var(--blue); }
+    input:checked + .slider:before { transform: translateX(22px); }
+    #ntfySettings { display: none; width: 100%; }
+  </style>
+  <script src="/i18n.js"></script>
+</head>
+<body onload="initPage()">
+  <h2 style="color:var(--blue)" data-i18n="zeit.title">Zeit &amp; Ntfy</h2>
+  <div class="card">
+    <h3 data-i18n="zeit.tz.title">Zeitzone (Internet)</h3>
+    <select id="tzSelect" onchange="toggleTzCustom()">
+      <option value="CET-1CEST,M3.5.0,M10.5.0">Berlin / Paris</option>
+      <option value="GMT0BST,M3.5.0/1,M10.5.0">London</option>
+      <option value="MSK-3">Moskau</option>
+      <option value="GST-4">Dubai</option>
+      <option value="CST-8">Peking</option>
+      <option value="JST-9">Tokyo</option>
+      <option value="AEST-10AEDT,M10.1.0,M4.1.0/3">Sydney</option>
+      <option value="<-03>3">São Paulo</option>
+      <option value="EST5EDT,M3.3.0,M11.1.0">New York</option>
+      <option value="PST8PDT,M3.2.0,M11.1.0">Los Angeles</option>
+      <option value="UTC0">UTC / GMT</option>
+      <option value="custom" data-i18n="zeit.tz.custom">Benutzerdefiniert</option>
+    </select>
+    <div id="customTzArea">
+      <input type="text" id="customTz" data-i18n-placeholder="zeit.ph.posix" placeholder="POSIX String">
+    </div>
+    <button class="btn" id="btnTzSave" onclick="saveTz()" data-i18n="zeit.tz.save">Zeitzone speichern</button>
+
+    <hr>
+
+    <h3 data-i18n="zeit.manual.title">Manuelle Zeit (AP oder Test)</h3>
+    <input type="time" id="manualTime">
+    <button class="btn" id="btnSetTime" onclick="sendTime()" data-i18n="zeit.manual.send">Zeit senden</button>
+
+    <hr>
+
+    <h3 data-i18n="zeit.ntfy.title">Benachrichtigung (Ntfy)</h3>
+    <div class="toggle-row">
+      <span data-i18n="zeit.ntfy.enable">Aktivieren:</span>
+      <label class="switch">
+        <input type="checkbox" id="ntfyToggle" onchange="toggleNtfy()">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div id="ntfySettings">
+      <h4 data-i18n="zeit.ntfy.topic">Thema</h4>
+      <input type="text" id="ntfyTopicInput" data-i18n-placeholder="zeit.ph.topic" placeholder="Dein Thema">
+      <h4 data-i18n="zeit.ntfy.prio">Priorität</h4>
+      <select id="ntfyPrioSelect">
+        <option value="min">Min</option>
+        <option value="low">Low</option>
+        <option value="default">Default</option>
+        <option value="high">High</option>
+        <option value="urgent">Urgent</option>
+      </select>
+      <button class="btn" id="btnNtfySave" onclick="saveNtfy()" data-i18n="zeit.ntfy.save">Ntfy speichern</button>
+      <button class="btn btn-test" id="btnNtfyTest" onclick="testNtfy()" data-i18n="zeit.ntfy.test">Teste Ntfy</button>
+    </div>
+  </div>
+
+  <button class="btn btn-back" onclick="window.location.href='/uhr'" data-i18n="nav.back">Zurück</button>
+
+  <script>
+    function initPage() {
+      const now = new Date();
+      document.getElementById('manualTime').value =
+        now.getHours().toString().padStart(2, '0') + ':' +
+        now.getMinutes().toString().padStart(2, '0');
+      fetch('/api/getTz').then(r => r.json()).then(tzd => {
+        const select = document.getElementById('tzSelect');
+        for (let i = 0; i < select.options.length; i++) {
+          if (select.options[i].value === tzd.tz) {
+            select.selectedIndex = i;
+            break;
+          }
+        }
+      }).catch(() => {});
+      fetch('/api/getNtfy').then(r => r.json()).then(nd => {
+        document.getElementById('ntfyToggle').checked = !!nd.act;
+        document.getElementById('ntfyTopicInput').value = nd.topic || '';
+        if (nd.prio) document.getElementById('ntfyPrioSelect').value = nd.prio;
+        toggleNtfy();
+      }).catch(() => {});
+    }
+
+    function toggleTzCustom() {
+      document.getElementById('customTzArea').style.display =
+        (document.getElementById('tzSelect').value === 'custom') ? 'block' : 'none';
+    }
+    function toggleNtfy() {
+      document.getElementById('ntfySettings').style.display =
+        document.getElementById('ntfyToggle').checked ? 'block' : 'none';
+    }
+
+    function handleFetch(btnId, url) {
+      const btn = document.getElementById(btnId);
+      const orig = btn.textContent;
+      btn.textContent = 'Speichere…';
+      btn.disabled = true;
+      btn.classList.add('btn-saving');
+      fetch(url, { method: 'POST' }).then(r => {
+        btn.classList.remove('btn-saving');
+        if (r.ok) {
+          btn.textContent = '✓ OK';
+          btn.classList.add('btn-ok');
+        } else {
+          btn.textContent = 'X Fehler';
+          btn.classList.add('btn-err');
+        }
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('btn-ok', 'btn-err');
+          btn.disabled = false;
+        }, 2000);
+      }).catch(() => {
+        btn.classList.remove('btn-saving');
+        btn.textContent = 'X Fehler';
+        btn.classList.add('btn-err');
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('btn-err');
+          btn.disabled = false;
+        }, 2000);
+      });
+    }
+
+    function sendTime() {
+      const now = new Date();
+      const timeVal = document.getElementById('manualTime').value;
+      const [h, m] = timeVal.split(':');
+      const params = `y=${now.getFullYear()}&mo=${now.getMonth() + 1}&d=${now.getDate()}&h=${h}&m=${m}`;
+      handleFetch('btnSetTime', '/api/setTime?' + params);
+    }
+
+    function saveTz() {
+      let val = document.getElementById('tzSelect').value;
+      if (val === 'custom') val = document.getElementById('customTz').value;
+      handleFetch('btnTzSave', '/api/setTz?tz=' + encodeURIComponent(val));
+    }
+
+    function saveNtfy() {
+      const act = document.getElementById('ntfyToggle').checked ? 1 : 0;
+      const topic = encodeURIComponent(document.getElementById('ntfyTopicInput').value);
+      const prio = encodeURIComponent(document.getElementById('ntfyPrioSelect').value);
+      handleFetch('btnNtfySave', `/api/setNtfy?a=${act}&t=${topic}&p=${prio}`);
+    }
+
+    function testNtfy() {
+      handleFetch('btnNtfyTest', '/api/testNtfy');
+    }
+  </script>
+</body>
+</html>

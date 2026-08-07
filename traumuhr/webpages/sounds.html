@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Traumuhr – Sounds</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    :root { --blue: #007bff; --bg: #f4f4f9; }
+    body {
+      font-family: Arial, sans-serif; background: var(--bg);
+      margin: 0; padding: 15px; display: flex; flex-direction: column;
+      align-items: center; min-height: 100vh; color: #333;
+    }
+    h2 { color: var(--blue); margin: 10px 0 20px; font-size: 1.6em; }
+    .card {
+      background: white; padding: 25px 20px; border-radius: 25px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08); width: 100%;
+      max-width: 400px; margin-bottom: 20px; text-align: center;
+    }
+    .section-title {
+      font-weight: bold; color: #555; margin-bottom: 12px;
+      display: flex; justify-content: center; align-items: center;
+    }
+    select, input[type="time"] {
+      width: 100%; padding: 12px; border-radius: 12px;
+      border: 1px solid #ccc; font-size: 16px; margin-bottom: 10px;
+    }
+    .day-row { display: flex; justify-content: space-between; gap: 6px; margin: 20px 0; }
+    .day-btn {
+      flex: 1; padding: 12px 0; border: 1px solid #eee; border-radius: 50px;
+      background: #f8f9fa; color: #666; font-size: 0.85em; font-weight: bold;
+      cursor: pointer; text-align: center;
+    }
+    .day-btn.active { background: var(--blue); color: white; border-color: var(--blue); }
+    .day-btn.editing { background: #28a745; color: white; border-color: #28a745; }
+    .day-btn.waiting { opacity: 0.5; pointer-events: none; }
+    .btn, .btn-save, .accordion-btn, .day-btn {
+      text-align: center;
+    }
+    .btn {
+      width: 100%; padding: 15px; border: none; border-radius: 15px;
+      font-weight: bold; cursor: pointer; font-size: 1em; margin-top: 5px;
+      text-decoration: none; display: block; color: white; background: var(--blue);
+    }
+    .btn-off { background: #6c757d; }
+    .btn-muted { background: #adb5bd; cursor: default; }
+    .slider-row { margin: 15px 0 5px; }
+    .slider-header { display: flex; align-items: center; font-size: 0.9em; font-weight: bold; }
+    .slider-header span { flex: 1; }
+    .slider-header .left { text-align: left; }
+    .slider-header .center { text-align: center; color: var(--blue); }
+    .slider-header .right { text-align: right; cursor: pointer; font-size: 1.2em; }
+    input[type="range"] { width: 100%; margin-top: 10px; }
+    .speech-box {
+      display: none; background: #f0f7ff; padding: 15px;
+      border-radius: 15px; border: 1px solid #d0e4ff; margin-top: 10px;
+    }
+    .switch { position: relative; display: inline-block; width: 60px; height: 34px; margin: 0 auto 15px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0; background: #ccc;
+      transition: .4s; border-radius: 34px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 26px; width: 26px;
+      left: 4px; bottom: 4px; background: white; transition: .4s;
+      border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    input:checked + .slider { background: var(--blue); }
+    input:checked + .slider:before { transform: translateX(26px); }
+    .huge-time {
+      font-size: 4em; font-weight: bold; color: #333; border: none;
+      background: transparent; text-align: center; width: 100%;
+      margin: 10px 0 20px; outline: none; font-family: inherit;
+      -webkit-appearance: none; display: block; padding: 0;
+    }
+    .huge-time::-webkit-calendar-picker-indicator { display: none; }
+    .accordion-btn {
+      background: none; border: none; color: #777; width: 100%;
+      padding: 15px 0 5px; font-size: 0.9em; font-weight: bold; cursor: pointer;
+      display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 10px;
+    }
+    .advanced-panel { display: none; text-align: left; margin-top: 15px; border-top: 1px solid #eee; padding-top: 20px; }
+    .hint { font-size: 0.85em; color: #888; margin-top: 8px; }
+    .brow {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px;
+      align-items: center; margin-bottom: 8px; font-size: 14px; text-align: left;
+    }
+    .brow label { color: #555; margin: 0; font-weight: normal; }
+    .brow.full { grid-template-columns: 1fr auto; }
+    .brow input[type="time"], .brow input[type="number"] {
+      width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 10px;
+      font-size: 15px; background: #fff; margin: 0;
+    }
+    .brow input[type="number"] { max-width: 88px; }
+    .phase {
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee;
+      font-size: 13px; color: #666; text-align: left;
+    }
+    .phase strong { color: #333; }
+    .btn-save.ok { background: #28a745; }
+  </style>
+  <script src="/i18n.js"></script>
+</head>
+<body onload="init()">
+  <h2 data-i18n="sounds.title">Sounds &amp; Wecker</h2>
+
+  <div class="card">
+    <div class="section-title" data-i18n="sounds.alarm">Wecker</div>
+    <label class="switch">
+      <input type="checkbox" id="alarmToggle" onchange="toggleAlarm()">
+      <span class="slider"></span>
+    </label>
+    <input type="time" id="at" class="huge-time" onchange="timeChanged()">
+    <div class="day-row">
+      <div class="day-btn" id="d0" onclick="clickDay(0)" data-i18n="sounds.day.mo">Mo</div>
+      <div class="day-btn" id="d1" onclick="clickDay(1)" data-i18n="sounds.day.tu">Di</div>
+      <div class="day-btn" id="d2" onclick="clickDay(2)" data-i18n="sounds.day.we">Mi</div>
+      <div class="day-btn" id="d3" onclick="clickDay(3)" data-i18n="sounds.day.th">Do</div>
+      <div class="day-btn" id="d4" onclick="clickDay(4)" data-i18n="sounds.day.fr">Fr</div>
+      <div class="day-btn" id="d5" onclick="clickDay(5)" data-i18n="sounds.day.sa">Sa</div>
+      <div class="day-btn" id="d6" onclick="clickDay(6)" data-i18n="sounds.day.su">So</div>
+    </div>
+    <button class="accordion-btn" onclick="toggleAdv('advAlarm', 'iconA')">
+      <span data-i18n="label.advanced">Erweiterte Einstellungen</span> <span id="iconA">▼</span>
+    </button>
+    <div id="advAlarm" class="advanced-panel">
+      <div class="section-title" style="justify-content:flex-start;" data-i18n="sounds.tone">Weckton</div>
+      <select id="ak" onchange="save()"></select>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="left" data-i18n="label.volume">Lautstärke</span>
+          <span class="center" id="volVal">10%</span>
+          <span class="right" id="lockSnd" onclick="toggleLock('Snd')">🔒</span>
+        </div>
+        <input type="range" id="av" min="0" max="100" value="10" disabled oninput="liveVol(this.value)" onchange="save()">
+      </div>
+      <button id="btnTestAlarm" class="btn" onclick="toggleTestAlarm()" data-i18n="sounds.test">♫ Sound testen</button>
+      <p class="hint" id="alarmAudioWarn" style="display:none;color:#b00020;"></p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title" data-i18n="sounds.chime">Stundenton</div>
+    <label class="switch">
+      <input type="checkbox" id="chimeToggle" onchange="toggleChime()">
+      <span class="slider"></span>
+    </label>
+    <button class="accordion-btn" onclick="toggleAdv('advChime', 'iconC')">
+      <span data-i18n="label.advanced">Erweiterte Einstellungen</span> <span id="iconC">▼</span>
+    </button>
+    <div id="advChime" class="advanced-panel">
+      <div class="section-title" style="justify-content:flex-start;" data-i18n="sounds.chime.mode">Modus</div>
+      <select id="cmm" onchange="checkChimeMode(); save()">
+        <option value="0" data-i18n="sounds.chime.simple">Einfach (Ding)</option>
+        <option value="1" data-i18n="sounds.chime.westminster">Westminster</option>
+      </select>
+      <div id="speechOpts" class="speech-box">
+        <div class="section-title" style="justify-content:flex-start;font-size:0.9em;" data-i18n="sounds.speech.type">Ansagetyp</div>
+        <select id="sv" onchange="save()">
+          <option value="0" data-i18n="sounds.speech.east">Ost (Viertel Zwei)</option>
+          <option value="1" data-i18n="sounds.speech.west">West (Viertel nach Eins)</option>
+        </select>
+      </div>
+      <div class="slider-row" style="margin-top:15px;">
+        <div class="slider-header">
+          <span class="left" data-i18n="label.volume">Lautstärke</span>
+          <span class="center" id="cVolVal">10%</span>
+          <span class="right" id="lockChime" onclick="toggleLock('Chime')">🔒</span>
+        </div>
+        <input type="range" id="cv" min="0" max="100" value="10" disabled oninput="liveChimeVol(this.value)" onchange="save()">
+      </div>
+      <button id="btnTestChime" class="btn" onclick="toggleTestChime()" data-i18n="sounds.test">♫ Sound testen</button>
+      <p class="hint" id="audioWarn" style="display:none;color:#b00020;"></p>
+
+      <div class="section-title" style="justify-content:center;margin-top:22px;" data-i18n="sounds.chime.schedule">Zeiteinstellung Stundenton</div>
+      <div class="brow">
+        <label data-i18n="label.active_from">Aktiv von</label>
+        <input type="time" id="cFrom" value="07:00" oninput="updateChimePhase()">
+      </div>
+      <div class="brow">
+        <label data-i18n="label.active_to">Aktiv bis</label>
+        <input type="time" id="cTo" value="22:00" oninput="updateChimePhase()">
+      </div>
+      <div class="brow full">
+        <label data-i18n="sounds.night_vol">Lautstärke nachts % (0 = aus)</label>
+        <input type="number" id="cNight" min="0" max="100" step="1" value="0" oninput="updateChimePhase()">
+      </div>
+      <div class="phase" id="phaseInfo">–</div>
+      <div class="phase" id="chimeNow">–</div>
+      <button class="btn btn-save" type="button" id="btnChimeTime" onclick="saveChimeTime()" data-i18n="action.save">Speichern</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title" data-i18n="sounds.tick">Pendelsound</div>
+    <label class="switch">
+      <input type="checkbox" id="tickToggle" onchange="toggleTick()">
+      <span class="slider"></span>
+    </label>
+    <button class="accordion-btn" onclick="toggleAdv('advTick', 'iconT')">
+      <span data-i18n="label.advanced">Erweiterte Einstellungen</span> <span id="iconT">▼</span>
+    </button>
+    <div id="advTick" class="advanced-panel">
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="left" data-i18n="label.volume">Lautstärke</span>
+          <span class="center" id="tVolVal">5%</span>
+          <span class="right" id="lockTick" onclick="toggleLock('Tick')">🔒</span>
+        </div>
+        <input type="range" id="tv" min="0" max="100" value="5" disabled oninput="liveTickVol(this.value)" onchange="save()">
+      </div>
+      <label class="hint" style="display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0;">
+        <input type="checkbox" id="tickDisplay" checked onchange="save()">
+        <span data-i18n="sounds.tick.display_only">Nur wenn Display/Panel an</span>
+      </label>
+      <button id="btnTestTick" class="btn" onclick="toggleTestTick()" data-i18n="sounds.test">♫ Sound testen</button>
+      <p class="hint" id="tickAudioWarn" style="display:none;color:#b00020;"></p>
+
+      <div class="section-title" style="justify-content:center;margin-top:22px;" data-i18n="sounds.tick.schedule">Zeiteinstellung Pendeltick</div>
+      <div class="brow">
+        <label data-i18n="label.active_from">Aktiv von</label>
+        <input type="time" id="tFrom" value="07:00" oninput="updateTickPhase()">
+      </div>
+      <div class="brow">
+        <label data-i18n="label.active_to">Aktiv bis</label>
+        <input type="time" id="tTo" value="22:00" oninput="updateTickPhase()">
+      </div>
+      <div class="brow full">
+        <label data-i18n="sounds.night_vol">Lautstärke nachts % (0 = aus)</label>
+        <input type="number" id="tNight" min="0" max="100" step="1" value="0" oninput="updateTickPhase()">
+      </div>
+      <div class="phase" id="tickPhaseInfo">–</div>
+      <div class="phase" id="tickNow">–</div>
+      <button class="btn btn-save" type="button" id="btnTickTime" onclick="saveTickTime()" data-i18n="action.save">Speichern</button>
+    </div>
+  </div>
+
+  <a class="btn" style="max-width:400px;margin-bottom:20px;" href="/uhr" data-i18n="nav.back">Zurück</a>
+
+  <script>
+    let alarmActive = 0, chimeActive = 0, tickActive = 0, alarmDays = 0;
+    let alarmTimes = ["07:00","07:00","07:00","07:00","07:00","07:00","07:00"];
+    let nextAlarmDay = -1;
+    let locks = { Snd: true, Chime: true, Tick: true };
+    let isTestingChime = false;
+    let isTestingAlarm = false;
+    let isTestingTick = false;
+    let editDay = -1;
+    let editTimeout = null;
+    let pollingInterval;
+    let browserAudio = null;
+    let testGen = 0;          // invalidates in-flight play/poll after Stop
+    let testGateUntil = 0;    // debounce ghost click (touch+mouse)
+
+    function stopBrowserAudio() {
+      if (browserAudio) {
+        const a = browserAudio;
+        browserAudio = null;
+        try {
+          a.onended = null;
+          a.onerror = null;
+          a.pause();
+          a.removeAttribute('src');
+          a.load();
+        } catch (e) {}
+      }
+    }
+
+    function stopAllTests() {
+      testGen += 1;
+      clearInterval(pollingInterval);
+      pollingInterval = null;
+      stopBrowserAudio();
+      isTestingAlarm = false;
+      isTestingChime = false;
+      isTestingTick = false;
+      const btnC = document.getElementById('btnTestChime');
+      const btnA = document.getElementById('btnTestAlarm');
+      const btnT = document.getElementById('btnTestTick');
+      btnC.className = 'btn';
+      btnC.innerText = '♫ Sound testen';
+      btnA.className = 'btn';
+      btnA.innerText = '♫ Sound testen';
+      if (btnT) { btnT.className = 'btn'; btnT.innerText = '♫ Sound testen'; }
+    }
+
+    function pctToGain(pct) {
+      // wie alarm_cfg.pct_to_gain: ~40 dB; under 2%: 1% → ×0.15, 2% → 1.0
+      var p = Math.max(0, Math.min(100, Number(pct) || 0)) / 100;
+      if (p <= 0) return 0;
+      if (p >= 1) return 1;
+      var g = Math.pow(10, -40 * (1 - p) / 20);
+      if (p > 0 && p < 0.02) g *= Math.max(0, -0.7 + 1.7 * (p / 0.02));
+      return g;
+    }
+
+    function playBrowserTest(kind, gen) {
+      // Start Audio.play() in the same user-gesture (no await before).
+      stopBrowserAudio();
+      if (gen !== testGen) return;
+      const a = new Audio();
+      browserAudio = a;
+      if (kind === 'alarm') {
+        a.volume = pctToGain(document.getElementById('av').value);
+        a.loop = false;
+        a.src = '/api/testAudioFile?kind=alarm&i=0&t=' + Date.now();
+        a.play().catch(function (err) { console.warn('browser alarm play', err); });
+        return;
+      }
+      if (kind === 'tick') {
+        a.volume = pctToGain(document.getElementById('tv').value);
+        let idx = 0;
+        // Pendel-Periode 4s → Extrema alle 2s (Tick/Tock abwechselnd)
+        const halfPeriodMs = 2000;
+        const playIdx = function () {
+          if (gen !== testGen || browserAudio !== a) return;
+          const t0 = Date.now();
+          a.src = '/api/testAudioFile?kind=tick&i=' + idx + '&t=' + t0;
+          a.loop = false;
+          a.onended = function () {
+            if (gen !== testGen || browserAudio !== a) return;
+            idx += 1;
+            const wait = Math.max(0, halfPeriodMs - (Date.now() - t0));
+            setTimeout(function () {
+              if (gen !== testGen || browserAudio !== a) return;
+              playIdx();
+            }, wait);
+          };
+          a.play().catch(function (err) { console.warn('browser tick play', err); });
+        };
+        playIdx();
+        return;
+      }
+      a.volume = pctToGain(document.getElementById('cv').value);
+      let idx = 0;
+      const playIdx = function () {
+        if (gen !== testGen || browserAudio !== a) return;
+        a.src = '/api/testAudioFile?kind=chime&i=' + idx + '&t=' + Date.now();
+        a.loop = false;
+        a.onended = function () {
+          if (gen !== testGen || browserAudio !== a) return;
+          idx += 1;
+          fetch('/api/testAudioMeta?kind=chime')
+            .then(function (r) { return r.json(); })
+            .then(function (meta) {
+              if (gen !== testGen || browserAudio !== a) return;
+              if (meta && idx < meta.count) playIdx();
+            })
+            .catch(function () {});
+        };
+        a.play().catch(function (err) { console.warn('browser chime play', err); });
+      };
+      playIdx();
+    }
+
+    function toggleAdv(id, iconId) {
+      const el = document.getElementById(id);
+      const open = el.style.display === 'block';
+      el.style.display = open ? 'none' : 'block';
+      document.getElementById(iconId).innerText = open ? '▼' : '▲';
+    }
+
+    async function refreshAudioWarn() {
+      try {
+        const st = await (await fetch('/api/audioInfo')).json();
+        const msg = (st && st.warn)
+          ? (st.warn + (st.sink ? ' (Sink: ' + st.sink + ')' : ''))
+          : '';
+        for (const id of ['audioWarn', 'alarmAudioWarn', 'tickAudioWarn']) {
+          const el = document.getElementById(id);
+          if (!el) continue;
+          if (msg) { el.style.display = 'block'; el.innerText = msg; }
+          else { el.style.display = 'none'; el.innerText = ''; }
+        }
+      } catch (e) {}
+    }
+
+    async function init() {
+      try {
+        if (window.TraumI18n) await TraumI18n.init();
+        const [dp, d] = await Promise.all([
+          fetch('/api/getPlaylist').then(r => r.json()).catch(() => ({ tracks: [] })),
+          fetch('/api/getAlarm').then(r => r.json()).catch(() => ({}))
+        ]);
+        const sel = document.getElementById('ak');
+        const tRandom = (window.TraumI18n && TraumI18n.t) ? TraumI18n.t('sounds.random') : 'Zufall';
+        sel.innerHTML = '<option value="0">' + tRandom + '</option>';
+        (dp.tracks || []).forEach((name, i) => {
+          const o = document.createElement('option');
+          o.value = String(i + 1);
+          o.text = name;
+          sel.add(o);
+        });
+        if (d.aa !== undefined) alarmActive = d.aa;
+        if (d.ca !== undefined) chimeActive = d.ca;
+        if (d.ta !== undefined) tickActive = d.ta;
+        if (d.ad !== undefined) alarmDays = d.ad;
+        if (d.times && d.times.length === 7) {
+          for (let i = 0; i < 7; i++) alarmTimes[i] = d.times[i] || '07:00';
+        }
+        if (d.ak !== undefined) document.getElementById('ak').value = d.ak;
+        if (d.av !== undefined) document.getElementById('av').value = Math.min(100, d.av);
+        if (d.cv !== undefined) document.getElementById('cv').value = Math.min(100, d.cv);
+        if (d.tv !== undefined) document.getElementById('tv').value = Math.min(100, d.tv);
+        if (d.cmm !== undefined) document.getElementById('cmm').value = d.cmm;
+        if (d.sv !== undefined) document.getElementById('sv').value = d.sv;
+        if (d.cf) document.getElementById('cFrom').value = d.cf;
+        if (d.ct) document.getElementById('cTo').value = d.ct;
+        if (d.cn !== undefined) document.getElementById('cNight').value = String(Math.min(100, d.cn));
+        if (d.tf) document.getElementById('tFrom').value = d.tf;
+        if (d.tt) document.getElementById('tTo').value = d.tt;
+        if (d.tn !== undefined) document.getElementById('tNight').value = String(Math.min(100, d.tn));
+        if (d.td !== undefined) document.getElementById('tickDisplay').checked = !!d.td;
+      } catch (e) { console.error(e); }
+      updateUI();
+      checkChimeMode();
+      findNextAlarm();
+      renderDays();
+      refreshAudioWarn();
+      updateChimePhase();
+      updateTickPhase();
+      setInterval(updateChimePhase, 15000);
+      setInterval(updateTickPhase, 15000);
+    }
+
+    function pctOr(v, fallback) {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : fallback;
+    }
+
+    function parseHm(s) {
+      const p = String(s || '0:0').split(':');
+      const h = parseInt(p[0], 10) || 0;
+      const m = parseInt(p[1], 10) || 0;
+      return h * 60 + m;
+    }
+
+    function chimeActiveNow(from, to) {
+      const t = new Date();
+      const cur = t.getHours() * 60 + t.getMinutes();
+      const a = parseHm(from);
+      const b = parseHm(to);
+      if (a === b) return true;
+      if (a < b) return cur >= a && cur < b;
+      return cur >= a || cur < b;
+    }
+
+    function updateChimePhase() {
+      const from = document.getElementById('cFrom').value || '07:00';
+      const to = document.getElementById('cTo').value || '22:00';
+      const cn = pctOr(document.getElementById('cNight').value, 0);
+      document.getElementById('phaseInfo').innerHTML =
+        '<strong>Aktiv:</strong> ' + from + ' – ' + to + '<br>' +
+        '<strong>Nachts:</strong> ' + to + ' – ' + from + ' · ' +
+        (cn <= 0 ? 'Ton aus (0%)' : ('Lautstärke ' + cn + '%'));
+      const now = document.getElementById('chimeNow');
+      if (!now) return;
+      if (chimeActiveNow(from, to)) {
+        now.innerHTML = 'Jetzt: <strong>Aktiv</strong> · Lautstärke wie Slider';
+      } else {
+        now.innerHTML =
+          'Jetzt: <strong>Nacht</strong> · ' +
+          (cn <= 0 ? 'Ton aus (0%)' : ('Lautstärke ' + cn + '%'));
+      }
+    }
+
+    async function saveChimeTime() {
+      const btn = document.getElementById('btnChimeTime');
+      btn.textContent = 'Speichere…';
+      btn.classList.remove('ok');
+      try {
+        const body = payloadBase(alarmDays, alarmTimes);
+        const r = await fetch('/api/setAlarm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (r.ok) {
+          btn.textContent = '✓ OK';
+          btn.classList.add('ok');
+          updateChimePhase();
+          setTimeout(() => {
+            btn.textContent = 'Speichern';
+            btn.classList.remove('ok');
+          }, 1500);
+        } else {
+          btn.textContent = 'Fehler';
+        }
+      } catch (e) {
+        btn.textContent = 'Fehler';
+      }
+    }
+
+    function updateTickPhase() {
+      const from = document.getElementById('tFrom').value || '07:00';
+      const to = document.getElementById('tTo').value || '22:00';
+      const tn = pctOr(document.getElementById('tNight').value, 0);
+      document.getElementById('tickPhaseInfo').innerHTML =
+        '<strong>Aktiv:</strong> ' + from + ' – ' + to + '<br>' +
+        '<strong>Nachts:</strong> ' + to + ' – ' + from + ' · ' +
+        (tn <= 0 ? 'Ton aus (0%)' : ('Lautstärke ' + tn + '%'));
+      const now = document.getElementById('tickNow');
+      if (!now) return;
+      if (chimeActiveNow(from, to)) {
+        now.innerHTML = 'Jetzt: <strong>Aktiv</strong> · Lautstärke wie Slider';
+      } else {
+        now.innerHTML =
+          'Jetzt: <strong>Nacht</strong> · ' +
+          (tn <= 0 ? 'Ton aus (0%)' : ('Lautstärke ' + tn + '%'));
+      }
+    }
+
+    async function saveTickTime() {
+      const btn = document.getElementById('btnTickTime');
+      btn.textContent = 'Speichere…';
+      btn.classList.remove('ok');
+      try {
+        const body = payloadBase(alarmDays, alarmTimes);
+        const r = await fetch('/api/setAlarm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (r.ok) {
+          btn.textContent = '✓ OK';
+          btn.classList.add('ok');
+          updateTickPhase();
+          setTimeout(() => {
+            btn.textContent = 'Speichern';
+            btn.classList.remove('ok');
+          }, 1500);
+        } else {
+          btn.textContent = 'Fehler';
+        }
+      } catch (e) {
+        btn.textContent = 'Fehler';
+      }
+    }
+
+    function updateUI() {
+      document.getElementById('alarmToggle').checked = (alarmActive == 1);
+      document.getElementById('chimeToggle').checked = (chimeActive == 1);
+      document.getElementById('tickToggle').checked = (tickActive == 1);
+      document.getElementById('volVal').innerText = document.getElementById('av').value + '%';
+      document.getElementById('cVolVal').innerText = document.getElementById('cv').value + '%';
+      document.getElementById('tVolVal').innerText = document.getElementById('tv').value + '%';
+    }
+
+    function volElForLock(id) {
+      if (id === 'Snd') return 'av';
+      if (id === 'Chime') return 'cv';
+      return 'tv';
+    }
+
+    function toggleLock(id) {
+      locks[id] = !locks[id];
+      document.getElementById('lock' + id).innerText = locks[id] ? '🔒' : '🔓';
+      document.getElementById(volElForLock(id)).disabled = locks[id];
+    }
+
+    function unlockVol(id) {
+      if (!locks[id]) return;
+      locks[id] = false;
+      document.getElementById('lock' + id).innerText = '🔓';
+      document.getElementById(volElForLock(id)).disabled = false;
+    }
+
+    function checkChimeMode() {
+      const mode = parseInt(document.getElementById('cmm').value, 10);
+      document.getElementById('speechOpts').style.display = (mode === 2) ? 'block' : 'none';
+    }
+
+    function findNextAlarm() {
+      if (editDay !== -1) return;
+      if (alarmDays === 0) { nextAlarmDay = -1; return; }
+      const now = new Date();
+      const today = (now.getDay() + 6) % 7;
+      const currentHourMin = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+      nextAlarmDay = -1;
+      for (let i = 0; i < 7; i++) {
+        const checkDay = (today + i) % 7;
+        if ((alarmDays & (1 << checkDay)) !== 0) {
+          if (i === 0) {
+            if (alarmTimes[checkDay] > currentHourMin) { nextAlarmDay = checkDay; break; }
+          } else { nextAlarmDay = checkDay; break; }
+        }
+      }
+      if (nextAlarmDay === -1) {
+        for (let i = 1; i <= 7; i++) {
+          const checkDay = (today + i) % 7;
+          if ((alarmDays & (1 << checkDay)) !== 0) { nextAlarmDay = checkDay; break; }
+        }
+      }
+      if (nextAlarmDay !== -1) document.getElementById('at').value = alarmTimes[nextAlarmDay];
+    }
+
+    function clickDay(idx) {
+      if (editDay === idx) {
+        clearTimeout(editTimeout);
+        alarmTimes[idx] = document.getElementById('at').value;
+        saveSingleDay(idx, alarmDays | (1 << idx), alarmTimes);
+      } else {
+        const isActive = (alarmDays >> idx) & 1;
+        if (isActive) {
+          if (editDay !== -1) { editDay = -1; clearTimeout(editTimeout); }
+          saveSingleDay(idx, alarmDays & ~(1 << idx), alarmTimes);
+        } else {
+          if (editDay !== -1) clearTimeout(editTimeout);
+          editDay = idx;
+          document.getElementById('at').value = alarmTimes[idx] || '07:00';
+          editTimeout = setTimeout(() => { editDay = -1; renderDays(); findNextAlarm(); }, 10000);
+          renderDays();
+        }
+      }
+    }
+
+    function payloadBase(ad, times) {
+      return {
+        aa: alarmActive, ca: chimeActive, ta: tickActive, ad: ad, times: times,
+        ak: parseInt(document.getElementById('ak').value, 10),
+        av: Math.min(100, parseInt(document.getElementById('av').value, 10) || 0),
+        cv: Math.min(100, parseInt(document.getElementById('cv').value, 10) || 0),
+        tv: Math.min(100, parseInt(document.getElementById('tv').value, 10) || 0),
+        cmm: parseInt(document.getElementById('cmm').value, 10),
+        sv: parseInt(document.getElementById('sv').value, 10),
+        cf: document.getElementById('cFrom').value || '07:00',
+        ct: document.getElementById('cTo').value || '22:00',
+        cn: pctOr(document.getElementById('cNight').value, 0),
+        tf: document.getElementById('tFrom').value || '07:00',
+        tt: document.getElementById('tTo').value || '22:00',
+        tn: pctOr(document.getElementById('tNight').value, 0),
+        td: document.getElementById('tickDisplay').checked ? 1 : 0,
+      };
+    }
+
+    function saveSingleDay(idx, newAlarmDays, newAlarmTimes) {
+      const btn = document.getElementById('d' + idx);
+      btn.classList.add('waiting');
+      fetch('/api/setAlarm', { method: 'POST', body: JSON.stringify(payloadBase(newAlarmDays, newAlarmTimes)) })
+        .then(res => {
+          if (res.ok) { alarmDays = newAlarmDays; alarmTimes = [...newAlarmTimes]; editDay = -1; }
+        })
+        .finally(() => { btn.classList.remove('waiting'); findNextAlarm(); renderDays(); });
+    }
+
+    function timeChanged() {
+      const val = document.getElementById('at').value;
+      if (!val) return;
+      if (editDay !== -1) {
+        alarmTimes[editDay] = val;
+        clearTimeout(editTimeout);
+        editTimeout = setTimeout(() => { editDay = -1; renderDays(); findNextAlarm(); }, 10000);
+      } else if (nextAlarmDay !== -1) {
+        alarmTimes[nextAlarmDay] = val;
+        saveSingleDay(nextAlarmDay, alarmDays, alarmTimes);
+      }
+    }
+
+    function renderDays() {
+      for (let i = 0; i < 7; i++) {
+        const btn = document.getElementById('d' + i);
+        const isActive = (alarmDays >> i) & 1;
+        btn.className = 'day-btn';
+        if (editDay === i) btn.classList.add('editing');
+        else if (isActive) btn.classList.add('active');
+        if (isActive && i === nextAlarmDay && editDay === -1) {
+          btn.style.boxShadow = '0 0 0 2px #333';
+          btn.style.borderColor = '#333';
+        } else {
+          btn.style.boxShadow = 'none';
+          btn.style.borderColor = (editDay === i) ? '#28a745' : (isActive ? 'var(--blue)' : '#eee');
+        }
+      }
+    }
+
+    function toggleAlarm() { alarmActive = alarmActive ? 0 : 1; updateUI(); save(); }
+    function toggleChime() { chimeActive = chimeActive ? 0 : 1; updateUI(); save(); }
+    function toggleTick() { tickActive = tickActive ? 0 : 1; updateUI(); save(); }
+    let _volSaveTimer = null;
+    function liveVol(v) {
+      document.getElementById('volVal').innerText = v + '%';
+      if (browserAudio && isTestingAlarm) {
+        try { browserAudio.volume = pctToGain(v); } catch (e) {}
+      }
+      // Während Test: speichern → Pi-Display bekommt Live-Vol (Hörkurve)
+      if (!isTestingAlarm) return;
+      clearTimeout(_volSaveTimer);
+      _volSaveTimer = setTimeout(save, 80);
+    }
+    function liveChimeVol(v) {
+      document.getElementById('cVolVal').innerText = v + '%';
+      if (browserAudio && isTestingChime) {
+        try { browserAudio.volume = pctToGain(v); } catch (e) {}
+      }
+      if (!isTestingChime) return;
+      clearTimeout(_volSaveTimer);
+      _volSaveTimer = setTimeout(save, 80);
+    }
+    function liveTickVol(v) {
+      document.getElementById('tVolVal').innerText = v + '%';
+      if (browserAudio && isTestingTick) {
+        try { browserAudio.volume = pctToGain(v); } catch (e) {}
+      }
+      if (!isTestingTick) return;
+      clearTimeout(_volSaveTimer);
+      _volSaveTimer = setTimeout(save, 80);
+    }
+
+    function save() {
+      fetch('/api/setAlarm', { method: 'POST', body: JSON.stringify(payloadBase(alarmDays, alarmTimes)) });
+    }
+
+    function resetTestButtons() {
+      // Only UI/browser; Pi already idle. Do not bump gen if already stopped.
+      clearInterval(pollingInterval);
+      pollingInterval = null;
+      stopBrowserAudio();
+      isTestingChime = false;
+      isTestingAlarm = false;
+      isTestingTick = false;
+      const btnC = document.getElementById('btnTestChime');
+      const btnA = document.getElementById('btnTestAlarm');
+      const btnT = document.getElementById('btnTestTick');
+      btnC.className = 'btn';
+      btnC.innerText = '♫ Sound testen';
+      btnA.className = 'btn';
+      btnA.innerText = '♫ Sound testen';
+      if (btnT) { btnT.className = 'btn'; btnT.innerText = '♫ Sound testen'; }
+    }
+
+    function checkAudioStatus(gen) {
+      clearInterval(pollingInterval);
+      pollingInterval = null;
+      // Display-App publisht Busy ~1/s; frühes "false" vor Start ignorieren.
+      let sawBusy = false;
+      let ticks = 0;
+      pollingInterval = setInterval(async () => {
+        if (gen !== testGen) {
+          clearInterval(pollingInterval);
+          pollingInterval = null;
+          return;
+        }
+        if (!isTestingAlarm && !isTestingChime && !isTestingTick) {
+          clearInterval(pollingInterval);
+          pollingInterval = null;
+          return;
+        }
+        ticks += 1;
+        try {
+          const t = (await (await fetch('/api/audioStatus')).text()).trim();
+          if (gen !== testGen) return;
+          if (t === 'true') {
+            sawBusy = true;
+            return;
+          }
+          // idle nach erkanntem Playback → UI zurück
+          if (sawBusy && ticks >= 2) {
+            clearInterval(pollingInterval);
+            pollingInterval = null;
+            resetTestButtons();
+            return;
+          }
+          // nie busy gesehen (Start verpasst / schon fertig): nach ~4s idle
+          if (!sawBusy && ticks >= 8) {
+            clearInterval(pollingInterval);
+            pollingInterval = null;
+            resetTestButtons();
+            return;
+          }
+          // Hard-Cap
+          if (ticks >= 120) {
+            clearInterval(pollingInterval);
+            pollingInterval = null;
+            stopAllTests();
+            fetch('/api/alarmCmd?cmd=testStopAll');
+          }
+        } catch (e) {}
+      }, 500);
+    }
+
+    function gateOk() {
+      const now = Date.now();
+      if (now < testGateUntil) return false;
+      testGateUntil = now + 500;
+      return true;
+    }
+
+    function toggleTestChime() {
+      if (!gateOk()) return;
+      const btn = document.getElementById('btnTestChime');
+      clearInterval(pollingInterval);
+      pollingInterval = null;
+      refreshAudioWarn();
+      if (isTestingChime) {
+        stopAllTests();
+        fetch('/api/alarmCmd?cmd=testStopAll');
+        return;
+      }
+      // Immer erst alles stoppen (auch wenn UI-Flags schon idle, Pi noch spielt)
+      stopAllTests();
+      fetch('/api/alarmCmd?cmd=testStopAll');
+      const gen = testGen;
+      isTestingChime = true;
+      unlockVol('Chime');
+      btn.className = 'btn btn-off';
+      btn.innerText = '■ Stop';
+      // Nur am Pi (Display-App) — nicht im Browser/PC
+      fetch('/api/alarmCmd?cmd=testChimeStart');
+      checkAudioStatus(gen);
+    }
+
+    function toggleTestAlarm() {
+      if (!gateOk()) return;
+      const btn = document.getElementById('btnTestAlarm');
+      clearInterval(pollingInterval);
+      pollingInterval = null;
+      refreshAudioWarn();
+      if (isTestingAlarm) {
+        stopAllTests();
+        fetch('/api/alarmCmd?cmd=testStopAll');
+        return;
+      }
+      stopAllTests();
+      fetch('/api/alarmCmd?cmd=testStopAll');
+      const gen = testGen;
+      isTestingAlarm = true;
+      unlockVol('Snd');
+      btn.className = 'btn btn-off';
+      btn.innerText = '■ Stop';
+      save();
+      // Nur am Pi (Display-App) — nicht im Browser/PC
+      fetch('/api/alarmCmd?cmd=testAlarmStart');
+      checkAudioStatus(gen);
+    }
+
+    function toggleTestTick() {
+      if (!gateOk()) return;
+      const btn = document.getElementById('btnTestTick');
+      clearInterval(pollingInterval);
+      pollingInterval = null;
+      refreshAudioWarn();
+      if (isTestingTick) {
+        stopAllTests();
+        fetch('/api/alarmCmd?cmd=testStopAll');
+        return;
+      }
+      // Wichtig: Wecker-Musik läuft auf Music-Channel weiter, wenn UI schon „idle“
+      stopAllTests();
+      fetch('/api/alarmCmd?cmd=testStopAll');
+      const gen = testGen;
+      isTestingTick = true;
+      unlockVol('Tick');
+      btn.className = 'btn btn-off';
+      btn.innerText = '■ Stop';
+      save();
+      // Nur am Pi (Display-App) — nicht im Browser/PC
+      fetch('/api/alarmCmd?cmd=testTickStart');
+      checkAudioStatus(gen);
+      // Safety falls Status-Datei ausfällt (Pi-Fenster ~10s)
+      setTimeout(function () {
+        if (gen !== testGen || !isTestingTick) return;
+        stopAllTests();
+        fetch('/api/alarmCmd?cmd=testStopAll');
+      }, 12000);
+    }
+  </script>
+</body>
+</html>

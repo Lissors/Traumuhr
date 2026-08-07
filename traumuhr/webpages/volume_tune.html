@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Traumuhr – Lautstärke abstimmen (PC)</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    :root { --blue: #007bff; --bg: #f4f4f9; }
+    body {
+      font-family: Arial, sans-serif; background: var(--bg);
+      margin: 0; padding: 15px; display: flex; flex-direction: column;
+      align-items: center; min-height: 100vh; color: #333;
+    }
+    h2 { color: var(--blue); margin: 10px 0 8px; font-size: 1.6em; }
+    .sub {
+      color: #888; font-size: 0.9em; margin: 0 0 20px; text-align: center;
+      max-width: 520px; line-height: 1.4;
+    }
+    .card {
+      background: white; padding: 25px 20px; border-radius: 25px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08); width: 100%;
+      max-width: 520px; margin-bottom: 20px; text-align: center;
+    }
+    .sliders {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 18px 20px;
+      align-items: start;
+    }
+    @media (max-width: 480px) {
+      .sliders { grid-template-columns: 1fr; }
+    }
+    .slider-row { margin: 0; }
+    .slider-header {
+      display: flex; align-items: center; font-size: 0.9em; font-weight: bold;
+    }
+    .slider-header span { flex: 1; }
+    .slider-header .left { text-align: left; }
+    .slider-header .center { text-align: center; color: var(--blue); }
+    input[type="range"] { width: 100%; margin-top: 10px; }
+    .hint { font-size: 0.85em; color: #888; margin-top: 8px; text-align: left; }
+    .readout {
+      margin-top: 18px; padding-top: 16px; border-top: 1px solid #eee;
+      text-align: left; font-size: 0.95em; line-height: 1.55;
+    }
+    .readout strong { color: #333; }
+    .readout .gain { color: var(--blue); font-size: 1.15em; }
+    .mono {
+      font-family: Consolas, "Courier New", monospace; font-size: 0.88em;
+      background: #f0f7ff; border: 1px solid #d0e4ff; border-radius: 12px;
+      padding: 12px; text-align: left; white-space: pre-wrap; word-break: break-all;
+      margin: 10px 0 0;
+    }
+    .btn {
+      width: 100%; padding: 15px; border: none; border-radius: 15px;
+      font-weight: bold; cursor: pointer; font-size: 1em; margin-top: 10px;
+      color: white; background: var(--blue);
+    }
+    .btn-off { background: #6c757d; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .btn-row .btn { margin-top: 0; }
+    .pill {
+      display: inline-block; background: #e8f1ff; color: var(--blue);
+      font-size: 0.8em; font-weight: bold; padding: 4px 10px; border-radius: 999px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <h2>Lautstärke abstimmen</h2>
+  <p class="sub">
+    PC-Hilfe — nicht auf dem Pi. %-Schieber wie Sounds-Seite;
+    Faktor steuert die Extra-Dämpfung unter 2&nbsp;% (Wert bei 1&nbsp;%).
+  </p>
+
+  <div class="card">
+    <div class="pill">Pi aktuell: Faktor 0,15 bei 1&nbsp;%</div>
+    <div class="sliders">
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="left">Lautstärke</span>
+          <span class="center" id="pctVal">1%</span>
+        </div>
+        <input type="range" id="pct" min="0" max="100" value="1" step="1"
+               oninput="update()">
+        <p class="hint">0–100&nbsp;% (wie auf dem Raspi)</p>
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span class="left">Faktor</span>
+          <span class="center" id="facVal">0.15</span>
+        </div>
+        <input type="range" id="factor" min="0" max="1" value="0.15" step="0.01"
+               oninput="update()">
+        <p class="hint">0,00–1,00 = Extra bei 1&nbsp;%</p>
+      </div>
+    </div>
+
+    <div class="readout" id="readout"></div>
+
+    <div class="btn-row">
+      <button class="btn" id="btnTone" onclick="toggleTone()">♪ Testton</button>
+      <button class="btn btn-off" onclick="copySnippet(this)">Python kopieren</button>
+    </div>
+    <div class="mono" id="snippet"></div>
+  </div>
+
+  <script>
+    // Wie alarm_cfg.pct_to_gain, aber Faktor F bei 1% parametrisiert:
+    // under 2%: extra = (2F-1) + 2(1-F)*(p/0.02), clamp ≥ 0
+    // F=0.15 → -0.7 + 1.7*(p/0.02)  (aktueller Pi)
+    function pctToGain(pct, factorAt1) {
+      var p = Math.max(0, Math.min(100, Number(pct) || 0)) / 100;
+      var F = Math.max(0, Math.min(1, Number(factorAt1) || 0));
+      if (p <= 0) return 0;
+      if (p >= 1) return 1;
+      var g = Math.pow(10, -40 * (1 - p) / 20);
+      if (p > 0 && p < 0.02) {
+        var a = 2 * F - 1;
+        var b = 2 * (1 - F);
+        g *= Math.max(0, a + b * (p / 0.02));
+      }
+      return g;
+    }
+
+    function fmtGain(g) {
+      if (g === 0) return '0';
+      if (g >= 0.01) return g.toFixed(6);
+      return g.toExponential(4);
+    }
+
+    function pythonLine(F) {
+      var a = (2 * F - 1);
+      var b = (2 * (1 - F));
+      var aStr = (Math.round(a * 1000) / 1000).toString();
+      var bStr = (Math.round(b * 1000) / 1000).toString();
+      return 'g *= max(0.0, ' + aStr + ' + ' + bStr + ' * (p / 0.02))  # 1% → ×' +
+        F.toFixed(2);
+    }
+
+    var audioCtx = null;
+    var osc = null;
+    var gainNode = null;
+    var toneOn = false;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        gainNode = audioCtx.createGain();
+        gainNode.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function applyToneGain() {
+      if (!gainNode) return;
+      var pct = +document.getElementById('pct').value;
+      var F = +document.getElementById('factor').value;
+      gainNode.gain.value = pctToGain(pct, F);
+    }
+
+    function toggleTone() {
+      var btn = document.getElementById('btnTone');
+      if (toneOn) {
+        if (osc) { try { osc.stop(); } catch (e) {} osc.disconnect(); osc = null; }
+        toneOn = false;
+        btn.textContent = '♪ Testton';
+        btn.classList.remove('btn-off');
+        return;
+      }
+      ensureAudio();
+      osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      osc.connect(gainNode);
+      applyToneGain();
+      osc.start();
+      toneOn = true;
+      btn.textContent = '■ Stop';
+      btn.classList.add('btn-off');
+    }
+
+    function update() {
+      var pct = +document.getElementById('pct').value;
+      var F = +document.getElementById('factor').value;
+      document.getElementById('pctVal').textContent = pct + '%';
+      document.getElementById('facVal').textContent = F.toFixed(2);
+
+      var g = pctToGain(pct, F);
+      var gPi = pctToGain(pct, 0.15);
+      var g1 = pctToGain(1, F);
+      var base1 = Math.pow(10, -40 * (1 - 0.01) / 20);
+      var extra1 = F;
+
+      var html =
+        '<div><strong>Lautstärke:</strong> ' + pct + '&nbsp;%</div>' +
+        '<div><strong>Faktor (bei 1&nbsp;%):</strong> ' + F.toFixed(2) + '</div>' +
+        '<div><strong>Extra bei 1&nbsp;%:</strong> ×' + extra1.toFixed(2) +
+          ' · Basis-Gain 1&nbsp;% (40&nbsp;dB): ' + fmtGain(base1) + '</div>' +
+        '<div class="gain"><strong>Gain jetzt:</strong> ' + fmtGain(g) + '</div>' +
+        '<div style="color:#888;font-size:0.9em;">Zum Vergleich Pi (F=0,15): ' +
+          fmtGain(gPi) + ' · Gain bei 1&nbsp;% mit diesem Faktor: ' +
+          fmtGain(g1) + '</div>';
+      document.getElementById('readout').innerHTML = html;
+      document.getElementById('snippet').textContent = pythonLine(F);
+      if (toneOn) applyToneGain();
+    }
+
+    function copySnippet(btn) {
+      var t = document.getElementById('snippet').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(t).then(function () {
+          if (btn) {
+            var old = btn.textContent;
+            btn.textContent = 'Kopiert ✓';
+            setTimeout(function () { btn.textContent = old; }, 1200);
+          }
+        });
+      } else {
+        prompt('Zeile kopieren:', t);
+      }
+    }
+
+    update();
+  </script>
+</body>
+</html>

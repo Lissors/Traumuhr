@@ -1,0 +1,43 @@
+# Secrets / Runtime
+multimedia/mpd/
+multimedia/now/*.jpg
+multimedia/now/now.json
+multimedia/now/song.json
+**/__pycache__/
+*.pyc
+.venv/
+hub/.venv/
+pi_zugang.txt
+BACKUP/
+.cursor/
+
+# Persönliche / lizenzpflichtige Medien (nicht teilen)
+assets/wifi.json
+assets/ntfy.json
+assets/alarm.json
+assets/brightness.json
+assets/alarm_test_status.json
+assets/sounds/alarmsounds/
+assets/music/**
+!assets/music/.gitkeep
+assets/vid/*.mp4
+!assets/vid/dial3.mp4
+assets/sounds/.cache*/
+assets/sounds/.cache48/
+assets/sounds/.cache_browser/
+
+# Lokal / nicht fürs öffentliche Repo
+pi_zugang.txt
+UEBERGABE.md
+*.docx
+Wunsch.jpeg
+Foto*.jpeg
+Gesamt_Fusion.png
+jpeggeri.dat
+**/STAND-*.txt
+**/stand-*.txt
+scripts/_traum-screen.png
+scripts/_*.png
+hub/assets/fonts/*
+!hub/assets/fonts/Dancing Script.ttf
+!hub/assets/fonts/README.md

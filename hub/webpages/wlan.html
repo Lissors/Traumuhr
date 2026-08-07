@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>WiFi · Traumuhr</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { --blue: #007bff; --bg: #f4f4f9; --green: #28a745; --red: #dc3545; }
+    body {
+      font-family: Arial, sans-serif; background: var(--bg); margin: 0;
+      padding: 20px 0; display: flex; flex-direction: column; align-items: center;
+      min-height: 100vh; color: #333;
+    }
+    h2 { color: var(--blue); margin: 0 0 16px; }
+    .card {
+      background: white; padding: 25px; border-radius: 15px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: calc(100% - 40px);
+      max-width: 320px; margin-bottom: 16px;
+    }
+    input[type="text"], input[type="password"] {
+      width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ccc;
+      border-radius: 8px; font-size: 16px; background: #fff;
+    }
+    .pwd-container { position: relative; width: 100%; }
+    .eye {
+      position: absolute; right: 12px; top: 22px; cursor: pointer;
+      font-size: 20px; user-select: none;
+    }
+    .btn {
+      background: var(--blue); width: 100%; padding: 15px; border-radius: 10px;
+      font-size: 1.1em; font-weight: bold; cursor: pointer; border: none;
+      color: white; margin-top: 5px;
+    }
+    .btn-scan { padding: 10px; border-radius: 8px; font-size: 1em; margin-bottom: 10px; }
+    .btn-back {
+      max-width: 320px; width: calc(100% - 40px); margin-bottom: 20px;
+      background: var(--blue); text-align: center;
+    }
+    .btn-saving { background: #888 !important; cursor: not-allowed; }
+    .btn-ok { background: var(--green) !important; }
+    .btn-err { background: var(--red) !important; }
+    h3 { text-align: left; margin: 0 0 10px; font-size: 1.1em; }
+    #wifiList {
+      margin: 10px 0; text-align: left; max-height: 150px; overflow-y: auto;
+      border: 1px solid #ddd; border-radius: 8px; display: none;
+    }
+    .wifi-item { padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 14px; }
+    .ap-hint {
+      display: none; margin: 0 0 14px; padding: 12px 14px;
+      background: #fff8e6; border: 1px solid #f0d78c; border-radius: 10px;
+      color: #5c4a00; font-size: 0.92em; line-height: 1.4;
+    }
+    .ap-hint strong { display: block; margin-bottom: 4px; color: #8a6d00; }
+    footer {
+      width: 100%; background: #ddd; padding: 15px; font-size: 0.8em;
+      border-top: 2px solid var(--blue); display: flex; justify-content: center; margin-top: auto;
+    }
+    .footer-content { width: 100%; max-width: 400px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .status-box {
+      text-align: left; padding: 0 5px; border-right: 1px solid #ccc;
+      display: flex; flex-direction: column; color: #333;
+    }
+    .status-box:last-of-type { border-right: none; }
+    .status-line { margin-top: auto; padding-top: 5px; }
+    .url-block { margin: 2px 0 5px; color: #555; font-family: monospace; font-size: 0.9em; word-break: break-all; min-height: 2.6em; }
+    .copy { grid-column: 1 / span 2; margin-top: 12px; border-top: 1px solid #bbb; padding-top: 10px; font-weight: bold; text-align: center; }
+    .active { color: green; font-weight: bold; }
+    .inactive { color: red; font-weight: bold; }
+    .btn-lang { background: #455a64; margin-top: 10px; }
+  </style>
+  <script src="/i18n.js"></script>
+</head>
+<body>
+  <h2 data-i18n="wlan.title">WiFi</h2>
+  <div class="card">
+    <div class="ap-hint" id="apHint">
+      <strong data-i18n="hint.setup_title">Setup mode (no home WiFi)</strong>
+      <span data-i18n="wlan.hint.setup_body">Heimnetz nicht erreichbar oder Zugangsdaten falsch. Unten SSID und Passwort eintragen, dann Speichern &amp; Neustart.</span>
+    </div>
+    <h3 data-i18n="wlan.network">Netzwerk</h3>
+    <button type="button" class="btn btn-scan" id="btnScan" onclick="scanWifi()" data-i18n="wlan.scan">Netzwerke suchen</button>
+    <div id="loader" style="display:none; font-size:12px; margin-bottom:10px;">…</div>
+    <div id="wifiList"></div>
+    <form onsubmit="return submitWlan(this)">
+      <input type="text" id="ssid" name="ssid" data-i18n-placeholder="wlan.ph.ssid" placeholder="Netzwerkname" required autocomplete="off">
+      <div class="pwd-container">
+        <input type="password" id="pwd" name="password" data-i18n-placeholder="wlan.ph.password" placeholder="Passwort" autocomplete="off">
+        <span class="eye" onclick="var p=document.getElementById('pwd');p.type=p.type==='password'?'text':'password'">👁</span>
+      </div>
+      <button type="submit" class="btn" id="btnWlanSave" data-i18n="wlan.save_reboot">Speichern &amp; Neustart</button>
+    </form>
+  </div>
+  <button type="button" class="btn btn-back" onclick="goBack()" data-i18n="nav.home">Hauptmenü</button>
+  <button type="button" class="btn btn-lang" id="btnLang">English</button>
+  <footer>
+    <div class="footer-content">
+      <div class="status-box">
+        <div><strong data-i18n="wlan.footer.ap">AP:</strong> Traumuhr</div>
+        <div id="ap_info" class="url-block">—</div>
+        <div class="status-line"><strong data-i18n="wlan.footer.status">Status:</strong> <span id="ap_s">—</span></div>
+      </div>
+      <div class="status-box">
+        <div><strong data-i18n="wlan.footer.wifi">WiFi:</strong> <span id="st_n">—</span></div>
+        <div id="st_info" class="url-block">—</div>
+        <div class="status-line"><strong data-i18n="wlan.footer.status">Status:</strong> <span id="st_s">—</span></div>
+      </div>
+      <div class="copy">&copy; 2026 Ingo Lissors</div>
+    </div>
+  </footer>
+  <script>
+    function T(k){ return (window.TraumI18n && TraumI18n.t) ? TraumI18n.t(k) : k; }
+    document.getElementById('btnLang').onclick = () => {
+      if (window.TraumI18n) TraumI18n.toggle();
+    };
+    function goBack() {
+      // Display: Chromium --app auf :8085 → /close beendet Browser → Hub-Menü
+      const q = new URLSearchParams(location.search);
+      const onPi =
+        q.get('local') === '1' ||
+        location.hostname === '127.0.0.1' ||
+        location.hostname === 'localhost';
+      if (onPi) {
+        location.href = '/close';
+        return;
+      }
+      // Handy/Portal (:80): zurück zum Hub-Hauptmenü
+      location.href = '/?v=' + Date.now();
+    }
+
+    async function loadCfg() {
+      try {
+        const st = await (await fetch('/api/wifiStatus', { cache: 'no-store' })).json();
+        const cfg = (st.sta_ssid_cfg || st.sta_name || '').trim();
+        if (cfg && cfg !== '--') document.getElementById('ssid').value = cfg;
+        if (st.sta_pass) {
+          document.getElementById('pwd').value = st.sta_pass;
+        } else if (st.sta_pass_set) {
+          document.getElementById('pwd').placeholder = '•••••••• (gespeichert)';
+        }
+      } catch (e) {}
+    }
+
+    async function updateStatus() {
+      try {
+        const d = await (await fetch('/api/wifiStatus', { cache: 'no-store' })).json();
+        const port = (d.web_port && d.web_port !== 80) ? (':' + d.web_port) : '';
+        if (d.ap_active) {
+          document.getElementById('ap_info').textContent = 'URL: http://' + d.ap_ip + port;
+          document.getElementById('ap_s').innerHTML = '<span class="active">' + T('status.active') + '</span>';
+          document.getElementById('apHint').style.display = 'block';
+        } else {
+          document.getElementById('ap_info').textContent = '—';
+          document.getElementById('ap_s').innerHTML = '<span class="inactive">' + T('status.inactive') + '</span>';
+          document.getElementById('apHint').style.display = 'none';
+        }
+        document.getElementById('st_n').textContent = d.sta_name || '—';
+        if (d.sta_active) {
+          document.getElementById('st_info').textContent = 'URL: http://' + d.sta_ip + port;
+          document.getElementById('st_s').innerHTML = '<span class="active">' + T('status.active') + '</span>';
+        } else {
+          document.getElementById('st_info').textContent = '—';
+          document.getElementById('st_s').innerHTML = '<span class="inactive">' + T('status.inactive') + '</span>';
+        }
+      } catch (e) {}
+    }
+
+    function submitWlan(form) {
+      const btn = document.getElementById('btnWlanSave');
+      const fd = new URLSearchParams(new FormData(form));
+      btn.textContent = T('action.saving');
+      btn.disabled = true;
+      btn.classList.add('btn-saving');
+      fetch('/save', { method: 'POST', body: fd, cache: 'no-store' }).then((r) => {
+        btn.classList.remove('btn-saving');
+        if (r.ok) {
+          btn.textContent = T('wlan.ok_reboot');
+          btn.classList.add('btn-ok');
+        } else {
+          btn.textContent = 'X ' + T('action.error');
+          btn.classList.add('btn-err');
+          setTimeout(() => {
+            btn.textContent = T('wlan.save_reboot');
+            btn.classList.remove('btn-err');
+            btn.disabled = false;
+          }, 2000);
+        }
+      }).catch(() => {
+        btn.classList.remove('btn-saving');
+        btn.textContent = 'X ' + T('action.error');
+        btn.classList.add('btn-err');
+        btn.disabled = false;
+      });
+      return false;
+    }
+
+    function scanWifi() {
+      const list = document.getElementById('wifiList');
+      const loader = document.getElementById('loader');
+      list.innerHTML = '';
+      loader.style.display = 'block';
+      list.style.display = 'none';
+      fetch('/api/scan', { cache: 'no-store' }).then((r) => r.json()).then((data) => {
+        loader.style.display = 'none';
+        if (!Array.isArray(data) || !data.length) return;
+        list.style.display = 'block';
+        data.forEach((net) => {
+          const div = document.createElement('div');
+          div.className = 'wifi-item';
+          div.innerHTML = '<strong></strong> <small></small>';
+          div.querySelector('strong').textContent = net.ssid;
+          div.querySelector('small').textContent = (net.rssi != null ? net.rssi + 'dBm' : '');
+          div.onclick = () => {
+            document.getElementById('ssid').value = net.ssid;
+            list.style.display = 'none';
+          };
+          list.appendChild(div);
+        });
+      }).catch(() => { loader.style.display = 'none'; });
+    }
+
+    loadCfg();
+    updateStatus();
+    setInterval(updateStatus, 2000);
+  </script>
+</body>
+</html>

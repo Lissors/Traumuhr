@@ -1,0 +1,50 @@
+/* Fallback — JS setzt top in px */
+html, body, body * { cursor: auto !important; }
+a, button, .nav-link { cursor: pointer !important; }
+
+body > .albumartbg,
+body > .albumartbg.traum-spot,
+#traumSpotBg {
+  background-size: min(42vmin, 340px) !important;
+  background-position: center center !important;
+}
+
+#traumMarquee {
+  position: fixed !important;
+  left: 8px !important;
+  right: 8px !important;
+  top: calc(50vh + min(21vmin, 170px)) !important;
+  bottom: auto !important;
+  z-index: 2000 !important;
+  height: 2.35rem !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+  background: rgba(8, 10, 12, 0.55);
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+#traumMarquee .traum-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  color: #f7f8fa;
+  font-family: "Segoe UI", "Helvetica Neue", "Noto Sans", sans-serif;
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 2.35rem;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.95);
+  animation-name: traum-marquee-scroll;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+#traumMarquee .traum-marquee-item { flex: 0 0 auto; }
+#traumMarquee .traum-marquee-gap {
+  flex: 0 0 auto;
+  opacity: 0.45;
+  padding: 0 3.5rem;
+}
+@keyframes traum-marquee-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}

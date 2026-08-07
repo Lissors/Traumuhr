@@ -1,0 +1,3 @@
+# Traumuhr: USB-Speicher mit Musik automatisch nach /mnt/traumuhr-usb
+ACTION=="add", SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{ID_BUS}=="usb", ENV{ID_FS_USAGE}=="filesystem", RUN+="/usr/local/sbin/traumuhr-usb-music.sh add %k"
+ACTION=="remove", SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{ID_BUS}=="usb", RUN+="/usr/local/sbin/traumuhr-usb-music.sh remove %k"

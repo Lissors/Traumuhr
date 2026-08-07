@@ -1,0 +1,12 @@
+[Unit]
+Description=Traumuhr USB music mount (if stick present)
+After=local-fs.target
+Wants=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/traumuhr-usb-music.sh auto
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
