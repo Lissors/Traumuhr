@@ -145,7 +145,7 @@ $env:TRAUMUHR_PI_PASS = "dein-ssh-passwort"
 python scripts/deploy_pi.py
 ```
 
-Die Uhr startet danach wieder über den Hub (Flag `traum-launch-target`). Eigenes Dial-Video: siehe `assets/vid/README.md`, dann `python scripts/sync_vid_pi.py`.
+Die Uhr startet danach wieder über den Hub (Flag `traum-launch-target`). Eigenes Dial-Video: mit [tools/videotool](tools/videotool/README.md) erzeugen oder siehe `assets/vid/README.md`, dann `python scripts/sync_vid_pi.py`.
 
 ---
 
@@ -155,6 +155,7 @@ Die Uhr startet danach wieder über den Hub (Flag `traum-launch-target`). Eigene
 cd Pfad\zu\Traumuhr_Raspberry
 python hub\menu.py
 python -m traumuhr --windowed
+python tools\videotool\videotool_pi.py
 ```
 
 ---
@@ -168,6 +169,7 @@ Traumuhr_Raspberry/
 ├── multimedia/    MPD / myMPD / Spotify
 ├── assets/        Videos, Sounds, Konfigs
 ├── scripts/       Setup & Deploy PC → Pi
+├── tools/         PC-Hilfen (u. a. Dial-Videotool)
 ├── README.md
 └── README_EN.md
 ```
@@ -181,5 +183,6 @@ Traumuhr_Raspberry/
 | [TRAUMUHR_DOKU.md](TRAUMUHR_DOKU.md) | Architektur, Ports, Hörkurve, Troubleshooting |
 | [multimedia/README.md](multimedia/README.md) | Multimedia-Stack |
 | [assets/vid/README.md](assets/vid/README.md) | Eigene Dial-Videos (600×600) |
+| [tools/videotool/README.md](tools/videotool/README.md) | Ausschnitt / Loop / Export für das Zifferblatt |
 
 Gehäuse zum Drucken: [MakerWorld – iPistBit-Gehäuse](https://makerworld.com/de/models/3129009-case-for-ipistbit-7-ips-hdmi-touch-display) (Ingo_L).

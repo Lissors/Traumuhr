@@ -28,10 +28,18 @@ Das Video liegt unter den Zeigern im oberen Kreis. Zu große/andere Formate werd
 
 ## Schnittprogramm (kostenlos)
 
-Empfohlen für Einsteiger:
+**Empfohlen (im Repo):** [tools/videotool](../../tools/videotool/README.md) — Ausschnitt, Loop-Suche, Naht, Export 600×600 ohne Ton.
+
+English: [tools/videotool/README_EN.md](../../tools/videotool/README_EN.md).
+
+```bash
+python tools/videotool/videotool_pi.py
+```
+
+Alternativen für Einsteiger:
 
 1. **[Shotcut](https://shotcut.org/)** (Windows/Mac/Linux) — schneiden, auf 600×600 bringen, exportieren  
-2. Alternativen: **OpenShot**, **DaVinci Resolve** (Free)
+2. Weitere: **OpenShot**, **DaVinci Resolve** (Free)
 
 Grober Ablauf in Shotcut:
 

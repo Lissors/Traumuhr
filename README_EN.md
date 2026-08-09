@@ -145,7 +145,7 @@ $env:TRAUMUHR_PI_PASS = "your-ssh-password"
 python scripts/deploy_pi.py
 ```
 
-Custom dial video: see `assets/vid/README.md`, then `python scripts/sync_vid_pi.py`.
+Custom dial video: create with [tools/videotool](tools/videotool/README_EN.md) or see `assets/vid/README.md`, then `python scripts/sync_vid_pi.py`.
 
 ---
 
@@ -155,6 +155,7 @@ Custom dial video: see `assets/vid/README.md`, then `python scripts/sync_vid_pi.
 cd path\to\Traumuhr_Raspberry
 python hub\menu.py
 python -m traumuhr --windowed
+python tools\videotool\videotool_pi.py
 ```
 
 ---
@@ -168,6 +169,7 @@ Traumuhr_Raspberry/
 ├── multimedia/    MPD / myMPD / Spotify
 ├── assets/        Videos, sounds, configs
 ├── scripts/       Setup & deploy PC → Pi
+├── tools/         PC helpers (incl. dial video tool)
 ├── README.md
 └── README_EN.md
 ```
@@ -181,5 +183,6 @@ Traumuhr_Raspberry/
 | [TRAUMUHR_DOKU_EN.md](TRAUMUHR_DOKU_EN.md) | Architecture, ports, hearing curve, troubleshooting |
 | [multimedia/README.md](multimedia/README.md) | Multimedia stack |
 | [assets/vid/README.md](assets/vid/README.md) | Custom dial videos (600×600) |
+| [tools/videotool/README_EN.md](tools/videotool/README_EN.md) | Crop / loop / export for the dial |
 
 Printable case: [MakerWorld – iPistBit case](https://makerworld.com/de/models/3129009-case-for-ipistbit-7-ips-hdmi-touch-display) (Ingo_L).
