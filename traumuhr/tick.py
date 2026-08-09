@@ -164,7 +164,7 @@ def set_live_volume_pct(tv: int) -> None:
         _live_tv = None
 
 
-def _play(snd: pygame.mixer.Sound, vol_pct: int) -> None:
+def _play(snd: pygame.mixer.Sound, vol_pct: int, *, which: str = "tick") -> None:
     global _channel
     assert _channel is not None
     try:
@@ -179,6 +179,12 @@ def _play(snd: pygame.mixer.Sound, vol_pct: int) -> None:
         else:
             play.set_volume(1.0)
         _channel.play(play)
+        try:
+            from . import sound_events
+
+            sound_events.publish_tick(which=which, vol=gain)
+        except Exception as e:
+            print(f"Tick: sound_events: {e}", flush=True)
     except pygame.error as e:
         print(f"Tick: play fehlgeschlagen: {e}", flush=True)
         invalidate()
@@ -217,6 +223,6 @@ def pump(pend: _HasPhase | None = None, now: datetime | None = None) -> None:
 
     # Prefer the mark we actually crossed this frame (almost never both)
     if hit_right:
-        _play(_tick_snd, vol_pct)
+        _play(_tick_snd, vol_pct, which="tick")
     if hit_left:
-        _play(_tock_snd, vol_pct)
+        _play(_tock_snd, vol_pct, which="tock")

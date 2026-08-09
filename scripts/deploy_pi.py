@@ -37,12 +37,15 @@ FILES = [
     "traumuhr/alarm_cfg.py",
     "traumuhr/chime.py",
     "traumuhr/tick.py",
+    "traumuhr/sound_events.py",
     "traumuhr/web.py",
     "traumuhr/netctl.py",
     "traumuhr/fileserver.py",
     "traumuhr/passpartout.py",
+    "traumuhr/i18n.py",
     "traumuhr/webpages/index.html",
     "traumuhr/webpages/uhr.html",
+    "traumuhr/webpages/live.html",
     "traumuhr/webpages/video.html",
     "traumuhr/webpages/sd.html",
     "traumuhr/webpages/sounds.html",
@@ -92,6 +95,16 @@ def main() -> int:
         print("put", rel)
         sftp.put(str(local), rpath)
     sftp.close()
+
+    # Phone/nginx serves static HTML from /var/www/traumuhr (not :8080).
+    run(
+        client,
+        f"echo {PASS} | sudo -S bash -lc "
+        f"'mkdir -p /var/www/traumuhr && "
+        f"cp -a {REMOTE}/traumuhr/webpages/. /var/www/traumuhr/ && "
+        f"chown -R www-data:www-data /var/www/traumuhr'",
+        timeout=30,
+    )
 
     # portal helper: :80→8080 + AP DNS sinkhole
     sftp = client.open_sftp()

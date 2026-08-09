@@ -529,11 +529,6 @@ def run(argv: list[str] | None = None) -> int:
             xfade_old, xfade_pend_old, xfade_t,
         )
 
-        alpha = brightness.overlay_alpha(bright_pct)
-        if alpha > 0 and not settings_ui.ui.active() and not chime.alarm_ui_active():
-            dim.fill((0, 0, 0, alpha))
-            screen.blit(dim, (0, 0))
-
         # Setup-Banner nur wenn AP „von selbst“ aktiv — nicht bei manueller Uhr
         if (
             ap_mode
@@ -548,8 +543,14 @@ def run(argv: list[str] | None = None) -> int:
         elif settings_ui.ui.active():
             settings_ui.ui.draw(screen)
 
+        # Handy-Live ohne Nacht-Dim / Panel-Schwarz (Hardware-Panel kann trotzdem aus)
         if preview.viewers_active():
             preview.publish(screen)
+
+        alpha = brightness.overlay_alpha(bright_pct)
+        if alpha > 0 and not settings_ui.ui.active() and not chime.alarm_ui_active():
+            dim.fill((0, 0, 0, alpha))
+            screen.blit(dim, (0, 0))
 
         pygame.display.flip()
         perf.tick()

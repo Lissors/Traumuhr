@@ -181,6 +181,16 @@ STRINGS: dict[str, dict[str, str]] = {
     "live.prev": {"de": "Vorheriges Dial", "en": "Previous dial"},
     "live.next": {"de": "Nächstes Dial", "en": "Next dial"},
     "live.alt": {"de": "Aktuelles Bild der Traumuhr", "en": "Current Traumuhr image"},
+    "live.audio_on": {"de": "Ton an", "en": "Sound on"},
+    "live.audio_off": {"de": "Ton aus", "en": "Sound off"},
+    "live.audio_hint": {
+        "de": "Einmal tippen, damit Tick, Stundenton und Wecker am Handy hörbar sind.",
+        "en": "Tap once so tick, hour chime, and alarm play on this phone.",
+    },
+    "live.audio_need_tap": {
+        "de": "Ton bleibt an — einmal tippen, um den Handy-Ton freizuschalten.",
+        "en": "Sound stays on — tap once to unlock phone audio.",
+    },
     # wlan
     "wlan.title": {"de": "WiFi", "en": "WiFi"},
     "wlan.network": {"de": "Netzwerk", "en": "Network"},

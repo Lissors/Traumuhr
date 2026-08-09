@@ -105,6 +105,12 @@ def alarm_stop() -> None:
     audio.player.stop()
     print("Alarm: aus", flush=True)
     try:
+        from . import sound_events
+
+        sound_events.publish_stop(target="alarm")
+    except Exception as e:
+        print(f"Alarm: sound_events stop: {e}", flush=True)
+    try:
         from . import brightness
 
         brightness.begin_post_alarm_dim()
@@ -126,6 +132,12 @@ def alarm_snooze() -> None:
     _alarm_ring_since = 0.0
     alarm_cfg.set_test_mode(None)
     audio.player.stop()
+    try:
+        from . import sound_events
+
+        sound_events.publish_stop(target="alarm")
+    except Exception as e:
+        print(f"Alarm: sound_events snooze: {e}", flush=True)
     try:
         from . import brightness
 
@@ -262,12 +274,22 @@ def trigger_chime(
     volume: float | None = None,
 ) -> bool:
     cfg = cfg or alarm_cfg.load()
-    paths = build_chime_paths(h, m, int(cfg.get("cmm", 0)), int(cfg.get("sv", 0)))
+    cmm = int(cfg.get("cmm", 0))
+    sv = int(cfg.get("sv", 0))
+    paths = build_chime_paths(h, m, cmm, sv)
     if not paths:
         return False
     if volume is None:
         volume = alarm_cfg.pct_to_gain(cfg.get("cv", 10))
     audio.player.play_queue(paths, volume=volume)
+    try:
+        from . import sound_events
+
+        sound_events.publish_chime(
+            h=h, m=m, cmm=cmm, sv=sv, count=len(paths), vol=float(volume)
+        )
+    except Exception as e:
+        print(f"Chime: sound_events: {e}", flush=True)
     return True
 
 
@@ -347,6 +369,14 @@ def trigger_alarm(
         alarm_cfg.set_test_mode("alarm")
         audio.player.play_queue([path], volume=vol, loop=use_overlay)
         print(f"Alarm: test {path.name} overlay={use_overlay}", flush=True)
+        try:
+            from . import sound_events
+
+            sound_events.publish_alarm(
+                vol=float(vol), loop=bool(use_overlay), ak=int(cfg.get("ak", 0))
+            )
+        except Exception as e:
+            print(f"Alarm: sound_events: {e}", flush=True)
         return True
 
     if not from_snooze:
@@ -357,6 +387,14 @@ def trigger_alarm(
     alarm_cfg.set_test_mode("alarm")
     audio.player.play_queue([path], volume=vol, loop=True)
     print(f"Alarm: play {path.name} (snooze={from_snooze})", flush=True)
+    try:
+        from . import sound_events
+
+        sound_events.publish_alarm(
+            vol=float(vol), loop=True, ak=int(cfg.get("ak", 0))
+        )
+    except Exception as e:
+        print(f"Alarm: sound_events: {e}", flush=True)
     # ntfy nicht blockierend — sonst verzögert sich der Ton
     threading.Thread(target=_send_alarm_ntfy, daemon=True).start()
     return True
@@ -371,6 +409,12 @@ def stop_chime() -> None:
     audio.player.stop()
     _alarm_active_playback = False
     alarm_cfg.set_test_mode(None)
+    try:
+        from . import sound_events
+
+        sound_events.publish_stop(target="chime")
+    except Exception as e:
+        print(f"Chime: sound_events stop: {e}", flush=True)
 
 
 def apply_live_volume() -> None:
@@ -436,6 +480,12 @@ def tick(now: datetime | None = None) -> None:
             stop_chime()
             tick_mod.stop_test()
             alarm_cfg.set_test_mode(None)
+            try:
+                from . import sound_events
+
+                sound_events.publish_stop(target="all")
+            except Exception:
+                pass
         elif cmd == "alarmStop":
             alarm_stop()
         elif cmd == "alarmSnooze":

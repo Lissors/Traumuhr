@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
   <title>Live</title>
   <style>
     * { box-sizing: border-box; }
@@ -132,6 +134,35 @@
     }
     .tri:active::before { opacity: 0.55; }
     .tri:disabled { opacity: 0.35; cursor: default; }
+    .audio-row {
+      width: 100%;
+      max-width: var(--frame-max);
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .audio-btn {
+      padding: 14px 16px;
+      border: none;
+      border-radius: 14px;
+      font-size: 1.05em;
+      font-weight: bold;
+      cursor: pointer;
+      color: white;
+      background: #6c757d;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .audio-btn.on {
+      background: var(--blue);
+    }
+    .audio-hint {
+      font-size: 0.85em;
+      color: #666;
+      line-height: 1.35;
+      margin: 0;
+    }
     .back {
       display: block;
       width: 100%;
@@ -164,6 +195,10 @@
     <div class="label" id="label">…</div>
     <button type="button" class="tri next" id="next" data-i18n-aria="live.next" aria-label="Nächstes Dial"></button>
   </div>
+  <div class="audio-row">
+    <button type="button" class="audio-btn" id="audioBtn" data-i18n="live.audio_on">Ton an</button>
+    <p class="audio-hint" data-i18n="live.audio_hint">Einmal tippen, damit Tick, Stundenton und Wecker am Handy hörbar sind.</p>
+  </div>
   <a class="back" href="/uhr" data-i18n="nav.back">Zurück</a>
   <script>
     const PUR = '__pur__';
@@ -175,6 +210,7 @@
     const label = document.getElementById('label');
     const btnPrev = document.getElementById('prev');
     const btnNext = document.getElementById('next');
+    const audioBtn = document.getElementById('audioBtn');
 
     let okOnce = false;
     img.onload = () => { okOnce = true; };
@@ -234,6 +270,386 @@
     btnPrev.onclick = () => step(-1);
     btnNext.onclick = () => step(1);
     refreshList();
+
+    /* ——— Live audio mirror (tick / chime / alarm) ——— */
+    const AUDIO_LS_KEY = 'traum_live_audio_on';
+    let audioOn = false;
+    let audioNeedsGesture = false;
+    let sinceSeq = 0;
+    let pollTimer = null;
+    let alarmPhonePlaying = false;
+    const tickAudio = new Audio();
+    const chimeAudio = new Audio();
+    const alarmAudio = new Audio();
+    let chimeQueue = [];
+    let chimePlaying = false;
+    let alarmLoop = false;
+    const audioHintEl = document.querySelector('.audio-hint');
+
+    function tAudio(key, fallback) {
+      try {
+        if (typeof TraumI18n !== 'undefined' && TraumI18n.t) {
+          const s = TraumI18n.t(key);
+          if (s) return s;
+        }
+      } catch (e) {}
+      return fallback;
+    }
+
+    function setAudioHint(key, fallback) {
+      if (audioHintEl) audioHintEl.textContent = tAudio(key, fallback);
+    }
+
+    function updateAudioBtn() {
+      audioBtn.classList.toggle('on', audioOn);
+      audioBtn.textContent = audioOn
+        ? tAudio('live.audio_off', 'Ton aus')
+        : tAudio('live.audio_on', 'Ton an');
+    }
+
+    function persistAudioOn(on) {
+      try {
+        if (on) localStorage.setItem(AUDIO_LS_KEY, '1');
+        else localStorage.removeItem(AUDIO_LS_KEY);
+      } catch (e) {}
+    }
+
+    function readPersistedAudioOn() {
+      try {
+        return localStorage.getItem(AUDIO_LS_KEY) === '1';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function unlockAudio() {
+      let ok = false;
+      [tickAudio, chimeAudio, alarmAudio].forEach(a => {
+        try {
+          a.muted = true;
+          const p = a.play();
+          if (p && p.then) {
+            p.then(() => {
+              a.pause();
+              a.currentTime = 0;
+              a.muted = false;
+              ok = true;
+              if (audioNeedsGesture) {
+                audioNeedsGesture = false;
+                setAudioHint(
+                  'live.audio_hint',
+                  'Einmal tippen, damit Tick, Stundenton und Wecker am Handy hörbar sind.'
+                );
+              }
+            }).catch(() => { a.muted = false; });
+          } else {
+            a.pause();
+            a.currentTime = 0;
+            a.muted = false;
+            ok = true;
+          }
+        } catch (e) {
+          a.muted = false;
+        }
+      });
+      return ok;
+    }
+
+    function stopAlarmPhone() {
+      alarmLoop = false;
+      alarmPhonePlaying = false;
+      try {
+        alarmAudio.onended = null;
+        alarmAudio.pause();
+        alarmAudio.removeAttribute('src');
+        alarmAudio.load();
+      } catch (e) {}
+    }
+
+    function stopChimePhone() {
+      chimeQueue = [];
+      chimePlaying = false;
+      try {
+        chimeAudio.onended = null;
+        chimeAudio.pause();
+        chimeAudio.removeAttribute('src');
+        chimeAudio.load();
+      } catch (e) {}
+    }
+
+    function stopAllPhone() {
+      stopAlarmPhone();
+      stopChimePhone();
+      try {
+        tickAudio.pause();
+        tickAudio.removeAttribute('src');
+        tickAudio.load();
+      } catch (e) {}
+    }
+
+    function playUrl(el, url, vol, loop) {
+      // Phone speakers: keep a usable floor — Pi gain can be ~0.04 at 31%
+      const raw = Number(vol);
+      const v = Math.max(0.08, Math.min(1, Number.isFinite(raw) ? raw : 0.5));
+      el.loop = !!loop;
+      el.volume = v;
+      el.src = url;
+      const p = el.play();
+      if (p && p.then) {
+        p.then(() => {
+          if (audioNeedsGesture) {
+            audioNeedsGesture = false;
+            setAudioHint(
+              'live.audio_hint',
+              'Einmal tippen, damit Tick, Stundenton und Wecker am Handy hörbar sind.'
+            );
+          }
+        }).catch(err => {
+          console.warn('live audio play', err);
+          if (audioOn) {
+            audioNeedsGesture = true;
+            setAudioHint(
+              'live.audio_need_tap',
+              'Ton bleibt an — einmal tippen, um den Handy-Ton freizuschalten.'
+            );
+          }
+        });
+      }
+    }
+
+    function playTick(ev) {
+      const i = ev.i != null ? ev.i : 0;
+      const vol = ev.vol != null ? ev.vol : 0.2;
+      playUrl(tickAudio, '/api/testAudioFile?kind=tick&i=' + i + '&t=' + Date.now(), vol, false);
+    }
+
+    function playNextChime() {
+      if (!chimeQueue.length) {
+        chimePlaying = false;
+        return;
+      }
+      const step = chimeQueue.shift();
+      chimePlaying = true;
+      chimeAudio.onended = () => playNextChime();
+      playUrl(chimeAudio, step.url, step.vol, false);
+    }
+
+    function playChime(ev) {
+      stopChimePhone();
+      const count = Math.max(0, parseInt(ev.count, 10) || 0);
+      if (!count) return;
+      const h = ev.h != null ? ev.h : 0;
+      const m = ev.m != null ? ev.m : 0;
+      const cmm = ev.cmm != null ? ev.cmm : 0;
+      const sv = ev.sv != null ? ev.sv : 0;
+      const vol = ev.vol != null ? ev.vol : 0.3;
+      const t0 = Date.now();
+      chimeQueue = [];
+      for (let i = 0; i < count; i++) {
+        chimeQueue.push({
+          url: '/api/testAudioFile?kind=chime&i=' + i +
+            '&h=' + h + '&m=' + m + '&cmm=' + cmm + '&sv=' + sv + '&t=' + t0,
+          vol: vol,
+        });
+      }
+      playNextChime();
+    }
+
+    function playAlarm(ev) {
+      stopAlarmPhone();
+      const vol = ev.vol != null ? ev.vol : 0.4;
+      const loop = ev.loop !== false;
+      const ak = ev.ak != null ? ev.ak : 0;
+      alarmLoop = !!loop;
+      alarmPhonePlaying = true;
+      alarmAudio.onended = () => {
+        if (alarmLoop) {
+          alarmAudio.currentTime = 0;
+          alarmAudio.play().catch(() => {});
+        } else {
+          alarmPhonePlaying = false;
+        }
+      };
+      playUrl(
+        alarmAudio,
+        '/api/testAudioFile?kind=alarm&ak=' + ak + '&t=' + Date.now(),
+        vol,
+        loop
+      );
+    }
+
+    function handleEvent(ev) {
+      const kind = ev.kind;
+      if (kind === 'stop') {
+        const t = ev.target || 'all';
+        if (t === 'all') stopAllPhone();
+        else if (t === 'alarm') stopAlarmPhone();
+        else if (t === 'chime') stopChimePhone();
+        return;
+      }
+      if (kind === 'tick') playTick(ev);
+      else if (kind === 'chime') playChime(ev);
+      else if (kind === 'alarm') playAlarm(ev);
+    }
+
+    function applyActive(act) {
+      if (!act || typeof act !== 'object') return false;
+      if (act.kind === 'alarm') {
+        if (!alarmPhonePlaying) playAlarm(act);
+        return true;
+      }
+      if (act.kind === 'chime' && !chimePlaying) {
+        playChime(act);
+        return true;
+      }
+      return false;
+    }
+
+    async function catchUpActive() {
+      // Sticky active from sound_events (survives tick flood)
+      try {
+        const j = await (await fetch('/api/soundEvents?since=' + sinceSeq, {
+          cache: 'no-store',
+        })).json();
+        if (typeof j.seq === 'number') sinceSeq = j.seq;
+        if (applyActive(j.active)) return;
+      } catch (e) {}
+      // Fallback: display busy alarm via audioStatus + getAlarm
+      try {
+        const st = await (await fetch('/api/audioStatus', {
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+        })).json();
+        if (!(st && st.busy && st.test_mode === 'alarm')) return;
+        if (alarmPhonePlaying) return;
+        let ak = 0;
+        let vol = 0.4;
+        try {
+          const cfg = await (await fetch('/api/getAlarm', { cache: 'no-store' })).json();
+          if (cfg && cfg.ak != null) ak = cfg.ak;
+        } catch (e) {}
+        try {
+          const meta = await (await fetch('/api/testAudioMeta?kind=alarm', {
+            cache: 'no-store',
+          })).json();
+          if (meta && meta.volume != null) vol = meta.volume;
+        } catch (e) {}
+        playAlarm({ kind: 'alarm', ak: ak, vol: vol, loop: true });
+      } catch (e) {}
+    }
+
+    async function pollEvents() {
+      if (!audioOn) return;
+      try {
+        const j = await (await fetch('/api/soundEvents?since=' + sinceSeq, {
+          cache: 'no-store',
+        })).json();
+        if (typeof j.seq === 'number') sinceSeq = j.seq;
+        const events = Array.isArray(j.events) ? j.events : [];
+        for (const ev of events) handleEvent(ev);
+        // If alarm is ringing on Pi but we missed the one-shot event
+        if (j.active && j.active.kind === 'alarm' && !alarmPhonePlaying) {
+          applyActive(j.active);
+        }
+        if (j.active == null && alarmPhonePlaying) {
+          // sticky cleared (stop) but we might have missed stop event
+          /* keep playing until explicit stop event unless status says idle — handled below */
+        }
+      } catch (e) {
+        /* ignore transient network errors */
+      }
+    }
+
+    function startPoll() {
+      if (pollTimer) return;
+      pollTimer = setInterval(pollEvents, 120);
+      pollEvents();
+    }
+
+    function stopPoll() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    async function enableAudio(fromGesture) {
+      if (fromGesture) unlockAudio();
+      else unlockAudio();
+      try {
+        const j = await (await fetch('/api/soundEvents?since=0', { cache: 'no-store' })).json();
+        sinceSeq = typeof j.seq === 'number' ? j.seq : 0;
+        // Do not replay backlog ticks — but catch sticky active alarm/chime
+        audioOn = true;
+        persistAudioOn(true);
+        updateAudioBtn();
+        startPoll();
+        await catchUpActive();
+        if (!fromGesture) {
+          audioNeedsGesture = true;
+          setAudioHint(
+            'live.audio_need_tap',
+            'Ton bleibt an — einmal tippen, um den Handy-Ton freizuschalten.'
+          );
+        } else {
+          audioNeedsGesture = false;
+          setAudioHint(
+            'live.audio_hint',
+            'Einmal tippen, damit Tick, Stundenton und Wecker am Handy hörbar sind.'
+          );
+        }
+      } catch (e) {
+        sinceSeq = 0;
+        audioOn = true;
+        persistAudioOn(true);
+        updateAudioBtn();
+        startPoll();
+        await catchUpActive();
+      }
+    }
+
+    function disableAudio() {
+      audioOn = false;
+      audioNeedsGesture = false;
+      persistAudioOn(false);
+      updateAudioBtn();
+      stopPoll();
+      stopAllPhone();
+      setAudioHint(
+        'live.audio_hint',
+        'Einmal tippen, damit Tick, Stundenton und Wecker am Handy hörbar sind.'
+      );
+    }
+
+    audioBtn.onclick = async () => {
+      if (!audioOn) {
+        await enableAudio(true);
+      } else if (audioNeedsGesture) {
+        unlockAudio();
+        audioNeedsGesture = false;
+        setAudioHint(
+          'live.audio_hint',
+          'Einmal tippen, damit Tick, Stundenton und Wecker am Handy hörbar sind.'
+        );
+        await catchUpActive();
+      } else {
+        disableAudio();
+      }
+    };
+
+    updateAudioBtn();
+    if (readPersistedAudioOn()) {
+      enableAudio(false);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopPoll();
+      } else if (audioOn) {
+        startPoll();
+        catchUpActive();
+      }
+    });
   </script>
 </body>
 </html>

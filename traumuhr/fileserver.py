@@ -23,6 +23,7 @@ _SYSTEM_NAMES = frozenset(
         "alarm_cmd.txt",
         "alarm_vol.json",
         "alarm_test_status.json",
+        "sound_events.json",
         "preview.jpg",
         "preview_seq",
         "preview_view",
@@ -44,9 +45,11 @@ def _is_system(name: str) -> bool:
         return True
     if n in _SYSTEM_NAMES:
         return True
-    # Live-Preview / IPC (assets/preview*, alarm_*)
+    # Live-Preview / IPC (assets/preview*, alarm_*, sound_events*)
     low = n.lower()
     if low.startswith("preview"):
+        return True
+    if low.startswith("sound_events"):
         return True
     if low.startswith("alarm_") and low.endswith((".json", ".txt")):
         return True

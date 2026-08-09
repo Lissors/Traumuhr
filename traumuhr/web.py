@@ -292,14 +292,48 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(200, st)
             return
 
+        if path == "/api/soundEvents":
+            from . import sound_events
+
+            try:
+                since = int((qs.get("since") or ["0"])[0])
+            except ValueError:
+                since = 0
+            self._json(200, sound_events.read_since(since))
+            return
+
         if path == "/api/testAudioMeta":
             from . import chime as chime_mod
 
             kind = (qs.get("kind") or ["alarm"])[0]
             cfg = alarm_cfg.load()
             if kind == "chime":
-                paths = chime_mod.test_chime_paths(cfg=cfg)
-                vol = alarm_cfg.pct_to_gain(cfg.get("cv", 10))
+                # Live mirror may pass h/m/cmm/sv from sound event
+                try:
+                    h = int((qs.get("h") or [""])[0])
+                    m = int((qs.get("m") or [""])[0])
+                    use_hm = True
+                except ValueError:
+                    use_hm = False
+                if use_hm:
+                    try:
+                        cmm = int((qs.get("cmm") or [str(cfg.get("cmm", 0))])[0])
+                    except ValueError:
+                        cmm = int(cfg.get("cmm", 0))
+                    try:
+                        sv = int((qs.get("sv") or [str(cfg.get("sv", 0))])[0])
+                    except ValueError:
+                        sv = int(cfg.get("sv", 0))
+                    paths = chime_mod.build_chime_paths(h, m, cmm, sv)
+                    vol = alarm_cfg.pct_to_gain(cfg.get("cv", 10))
+                    try:
+                        if qs.get("vol"):
+                            vol = float(qs.get("vol")[0])
+                    except (TypeError, ValueError, IndexError):
+                        pass
+                else:
+                    paths = chime_mod.test_chime_paths(cfg=cfg)
+                    vol = alarm_cfg.pct_to_gain(cfg.get("cv", 10))
                 self._json(
                     200,
                     {
@@ -350,7 +384,24 @@ class _Handler(BaseHTTPRequestHandler):
                 idx = 0
             cfg = alarm_cfg.load()
             if kind == "chime":
-                paths = chime_mod.test_chime_paths(cfg=cfg)
+                try:
+                    h = int((qs.get("h") or [""])[0])
+                    m = int((qs.get("m") or [""])[0])
+                    use_hm = True
+                except ValueError:
+                    use_hm = False
+                if use_hm:
+                    try:
+                        cmm = int((qs.get("cmm") or [str(cfg.get("cmm", 0))])[0])
+                    except ValueError:
+                        cmm = int(cfg.get("cmm", 0))
+                    try:
+                        sv = int((qs.get("sv") or [str(cfg.get("sv", 0))])[0])
+                    except ValueError:
+                        sv = int(cfg.get("sv", 0))
+                    paths = chime_mod.build_chime_paths(h, m, cmm, sv)
+                else:
+                    paths = chime_mod.test_chime_paths(cfg=cfg)
                 if idx < 0 or idx >= len(paths):
                     self._text(404, "not found")
                     return
@@ -365,7 +416,12 @@ class _Handler(BaseHTTPRequestHandler):
                     return
                 fpath = seq[idx % len(seq)]
             else:
-                fpath = chime_mod.test_alarm_path(cfg=cfg)
+                # Optional ak= from live alarm event
+                try:
+                    ak = int((qs.get("ak") or [""])[0])
+                    fpath = alarm_cfg.resolve_alarm_path(ak)
+                except ValueError:
+                    fpath = chime_mod.test_alarm_path(cfg=cfg)
                 if not fpath:
                     self._text(404, "not found")
                     return
