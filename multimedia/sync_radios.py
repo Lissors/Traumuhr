@@ -30,6 +30,24 @@ COUNTRIES = [
     "Netherlands",
 ]
 
+# Radio-Browser language=… (exakte Codes; kein "eu" — zu viel Müll)
+LANGUAGES = [
+    "basque",
+    "euskera",
+    "catalan",
+    "galician",
+    "occitan",
+]
+
+# Zusätzliche Tag-/Regions-Suchen (Baskenland etc.)
+EXTRA_QUERIES = [
+    {"tag": "basque"},
+    {"tag": "basque music"},
+    {"state": "Basque Country"},
+    {"name": "euskadi"},
+    {"name": "eitb"},
+]
+
 GENRES = [
     "jazz",
     "classical",
@@ -41,10 +59,13 @@ GENRES = [
     "oldies",
     "chillout",
     "hiphop",
+    "basque",
 ]
 
 PER_COUNTRY = int(os.environ.get("RADIO_PER_COUNTRY", "30"))
 PER_GENRE = int(os.environ.get("RADIO_PER_GENRE", "25"))
+PER_LANGUAGE = int(os.environ.get("RADIO_PER_LANGUAGE", "40"))
+PER_EXTRA = int(os.environ.get("RADIO_PER_EXTRA", "40"))
 FAV_DIR = Path(os.environ.get("MYMPD_WEBRADIOS", "/var/lib/mympd/webradios"))
 PL_DIR = Path(
     os.environ.get(
@@ -149,6 +170,30 @@ def _write_fav(
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _merge_station(found: dict[str, dict], st: dict, *extra_tags: str) -> None:
+    if not _ok(st):
+        return
+    url = (st.get("url_resolved") or st.get("url") or "").strip()
+    if not url:
+        return
+    prev = found.get(url)
+    tags: set[str] = set()
+    if prev:
+        tags.update(
+            t.strip() for t in (prev.get("tags") or "").split(",") if t.strip()
+        )
+    tags.update(t.strip() for t in (st.get("tags") or "").split(",") if t.strip())
+    for t in extra_tags:
+        if t:
+            tags.add(t)
+    base = prev or dict(st)
+    base["tags"] = ",".join(sorted(tags))
+    # Sprache mitführen, falls API sie setzt
+    if not (base.get("country") or "").strip() and (st.get("country") or "").strip():
+        base["country"] = st["country"]
+    found[url] = base
+
+
 def collect() -> dict[str, dict]:
     found: dict[str, dict] = {}
 
@@ -163,12 +208,11 @@ def collect() -> dict[str, dict]:
             }
         )
         for st in _get(f"/json/stations/search?{q}") or []:
-            if not _ok(st):
-                continue
-            url = (st.get("url_resolved") or st.get("url") or "").strip()
-            found[url] = st
+            _merge_station(found, st)
 
     for tag in GENRES:
+        if tag == "basque":
+            continue  # kommt über LANGUAGES / EXTRA_QUERIES
         q = urllib.parse.urlencode(
             {
                 "tag": tag,
@@ -179,24 +223,35 @@ def collect() -> dict[str, dict]:
             }
         )
         for st in _get(f"/json/stations/search?{q}") or []:
-            if not _ok(st):
-                continue
-            url = (st.get("url_resolved") or st.get("url") or "").strip()
-            prev = found.get(url)
-            tags = set()
-            if prev:
-                tags.update(
-                    t.strip()
-                    for t in (prev.get("tags") or "").split(",")
-                    if t.strip()
-                )
-            tags.update(
-                t.strip() for t in (st.get("tags") or "").split(",") if t.strip()
-            )
-            tags.add(tag)
-            base = prev or dict(st)
-            base["tags"] = ",".join(sorted(tags))
-            found[url] = base
+            _merge_station(found, st, tag)
+
+    for lang in LANGUAGES:
+        q = urllib.parse.urlencode(
+            {
+                "language": lang,
+                "hidebroken": "true",
+                "order": "votes",
+                "reverse": "true",
+                "limit": str(PER_LANGUAGE),
+            }
+        )
+        for st in _get(f"/json/stations/search?{q}") or []:
+            # Baskisch einheitlich als Genre-Tag für den UI-Filter
+            extra = "basque" if lang in ("basque", "euskera") else lang
+            _merge_station(found, st, extra)
+
+    for params in EXTRA_QUERIES:
+        q = urllib.parse.urlencode(
+            {
+                **params,
+                "hidebroken": "true",
+                "order": "votes",
+                "reverse": "true",
+                "limit": str(PER_EXTRA),
+            }
+        )
+        for st in _get(f"/json/stations/search?{q}") or []:
+            _merge_station(found, st, "basque")
 
     for name, url, country, tags in EXTRAS:
         found[url] = {
@@ -265,6 +320,53 @@ def write_playlists(stations: dict[str, dict], pl_dir: Path) -> None:
     )
 
 
+def _api_save_favorite(
+    name: str,
+    stream: str,
+    country: str,
+    genres: list[str],
+    homepage: str = "",
+    bitrate: int = 0,
+    codec: str = "MP3",
+) -> bool:
+    """Register favorite in running myMPD (m3u files alone are not enough)."""
+    api = os.environ.get("MYMPD_API", "http://127.0.0.1:8082/api/default")
+    gs = [g for g in genres if g][:12]
+    payload = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "MYMPD_API_WEBRADIO_FAVORITE_SAVE",
+        "params": {
+            "name": (name or "Radio")[:200],
+            "oldName": "",
+            "streamUri": stream,
+            "genre": ",".join(gs),
+            "genres": gs,
+            "country": country or "Unknown",
+            "region": "",
+            "language": "",
+            "languages": [],
+            "codec": (codec or "MP3").split(",")[0].strip() or "MP3",
+            "bitrate": int(bitrate or 0),
+            "homepage": homepage or "",
+            "description": "",
+            "image": "",
+        },
+    }
+    try:
+        req = urllib.request.Request(
+            api,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "TraumuhrRadioSync/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=20, context=CTX) as resp:
+            obj = json.loads(resp.read().decode("utf-8", "replace"))
+        return "error" not in obj
+    except Exception as e:
+        print(f"warn api save {name}: {e}", file=sys.stderr)
+        return False
+
+
 def main() -> int:
     fav = FAV_DIR
     fav.mkdir(parents=True, exist_ok=True)
@@ -273,6 +375,7 @@ def main() -> int:
 
     stations = collect()
     n = 0
+    n_api = 0
     for url, st in stations.items():
         name = (st.get("name") or "Radio").strip() or "Radio"
         country = (st.get("country") or "Unknown").strip()
@@ -285,20 +388,27 @@ def main() -> int:
             br = int(st.get("bitrate") or 0)
         except (TypeError, ValueError):
             br = 0
+        codec = (st.get("codec") or "MP3")
+        homepage = st.get("homepage") or ""
         _write_fav(
             fav,
             name,
             url,
             country,
             tags,
-            homepage=(st.get("homepage") or ""),
+            homepage=homepage,
             bitrate=br,
-            codec=(st.get("codec") or "MP3"),
+            codec=codec,
         )
         n += 1
+        if _api_save_favorite(
+            name, url, country, tags, homepage=homepage, bitrate=br, codec=codec
+        ):
+            n_api += 1
 
     write_playlists(stations, PL_DIR)
     print(f"favorites: {n} → {fav}")
+    print(f"mympd_api_saved: {n_api}")
     return 0 if n else 1
 
 

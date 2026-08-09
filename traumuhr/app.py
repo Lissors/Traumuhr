@@ -78,6 +78,24 @@ def _video_xy() -> tuple[int, int]:
     return (int(round(cx - vd * 0.5)), int(round(cy - vd * 0.5)))
 
 
+def _pend_blit_rect() -> pygame.Rect:
+    """Screen rect covering the pendulum field (clamped to panel)."""
+    x = max(0, int(config.PEND_X))
+    y = max(0, int(config.PEND_Y))
+    w = min(config.SCREEN_W - x, int(config.PEND_W + abs(min(0, config.PEND_X))))
+    h = min(config.SCREEN_H - y, int(config.PEND_H))
+    return pygame.Rect(x, y, max(1, w), max(1, h))
+
+
+def _snapshot_pendulum(screen: pygame.Surface) -> pygame.Surface | None:
+    """Copy of the current pendulum field (for crossfades with the dial)."""
+    try:
+        r = _pend_blit_rect()
+        return screen.subsurface(r).copy().convert()
+    except Exception:
+        return None
+
+
 def _paint_clock(
     screen: pygame.Surface,
     video: DialVideo,
@@ -85,26 +103,31 @@ def _paint_clock(
     theme_rgb: dict,
     matte: pygame.Surface | None,
     xfade_old: pygame.Surface | None,
+    xfade_pend_old: pygame.Surface | None,
     xfade_t: float,
 ) -> None:
     """Blit dial/pendulum/matte from config geometry."""
     vd = int(config.VIDEO_SIZE)
     vxy = _video_xy()
     center = config.PASSEPARTOUT_TOP_C
+    fade_a = int(round(255 * (1.0 - _ease(xfade_t))))
     video.set_out_size(vd)
     screen.fill((0, 0, 0))
     video.blit(screen, vxy)
-    if xfade_old is not None:
-        a = int(round(255 * (1.0 - _ease(xfade_t))))
-        if a > 0:
-            old = xfade_old
-            if old.get_size() != (vd, vd):
-                old = pygame.transform.smoothscale(old, (vd, vd))
-            old.set_alpha(a)
-            screen.blit(old, vxy)
+    if xfade_old is not None and fade_a > 0:
+        old = xfade_old
+        if old.get_size() != (vd, vd):
+            old = pygame.transform.smoothscale(old, (vd, vd))
+        old.set_alpha(fade_a)
+        screen.blit(old, vxy)
     if theme_rgb.get("numerals"):
         draw_numerals(screen, theme_rgb["hand"], center=center)
+    # New pendulum first, then old field fading out (same timing as dial)
     pend.draw(screen)
+    if xfade_pend_old is not None and fade_a > 0:
+        old_p = xfade_pend_old
+        old_p.set_alpha(fade_a)
+        screen.blit(old_p, _pend_blit_rect().topleft)
     draw_hands(screen, hand_color=theme_rgb["hand"], center=center)
     if matte is not None:
         screen.blit(matte, (0, 0))
@@ -270,8 +293,9 @@ def run(argv: list[str] | None = None) -> int:
     start_t = 0.0
     start_done = config.FADE_START_S <= 1e-3
 
-    # true video crossfade: old frame over new, 0→1
+    # true video + pendulum crossfade: old over new, 0→1
     xfade_old: pygame.Surface | None = None
+    xfade_pend_old: pygame.Surface | None = None
     xfade_t = 1.0
     swipe_origin: tuple[int, int] | None = None
     try:
@@ -402,15 +426,20 @@ def run(argv: list[str] | None = None) -> int:
             )
             if changed:
                 snap = video.snapshot()
+                pend_snap = _snapshot_pendulum(screen)
                 known_active = cur_id
                 known_mode = cur_mode
                 known_theme_rev = rev
                 theme_rgb = _apply_content(video, pend, known_active)
-                if snap is not None and config.FADE_VIDEO_S > 1e-3:
-                    xfade_old = snap.convert()
+                if config.FADE_VIDEO_S > 1e-3 and (
+                    snap is not None or pend_snap is not None
+                ):
+                    xfade_old = snap.convert() if snap is not None else None
+                    xfade_pend_old = pend_snap
                     xfade_t = 0.0
                 else:
                     xfade_old = None
+                    xfade_pend_old = None
                     xfade_t = 1.0
                 print(
                     f"Video: {known_active} mode={known_mode} "
@@ -487,14 +516,18 @@ def run(argv: list[str] | None = None) -> int:
                 tag = " (schwarz)"
             print(f"Helligkeit: {log_i}%{tag}", flush=True)
 
-        if xfade_old is not None:
+        if xfade_old is not None or xfade_pend_old is not None:
             xfade_t = min(1.0, xfade_t + dt / max(0.05, config.FADE_VIDEO_S))
             if xfade_t >= 1.0:
                 xfade_old = None
+                xfade_pend_old = None
 
         video.update(dt)
 
-        _paint_clock(screen, video, pend, theme_rgb, matte, xfade_old, xfade_t)
+        _paint_clock(
+            screen, video, pend, theme_rgb, matte,
+            xfade_old, xfade_pend_old, xfade_t,
+        )
 
         alpha = brightness.overlay_alpha(bright_pct)
         if alpha > 0 and not settings_ui.ui.active() and not chime.alarm_ui_active():

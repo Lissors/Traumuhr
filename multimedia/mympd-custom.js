@@ -1,4 +1,4 @@
-/* Traumuhr: Viewport, Radio-Filter; Cover → traum-cover.js */
+/* Traumuhr: Viewport, Radio-Filter; Cover -> traum-cover.js */
 (function () {
   var tagCache = null, tagLoading = false, lastKey = "", countrySel, genreSel, barEl;
 
@@ -86,25 +86,68 @@
     if (tagCache) { done(tagCache); return; }
     if (tagLoading || typeof sendAPI !== "function") return;
     tagLoading = true;
-    var countries = [], genres = [], offset = 0;
+    var countries = [], genres = [], byCountry = Object.create(null),
+      byGenre = Object.create(null), offset = 0;
+    function addMap(map, key, val) {
+      if (!key || !val) return;
+      if (!map[key]) map[key] = [];
+      map[key].push(val);
+    }
     function next() {
       sendAPI("MYMPD_API_WEBRADIO_FAVORITE_SEARCH", {
         offset: offset, limit: 200, expression: "", sort: "Name", sortdesc: false
       }, function (obj) {
-        var data = ((obj && obj.result) || {}).data || [], i, k, row, gs;
+        var data = ((obj && obj.result) || {}).data || [], i, k, row, c, gs;
         for (i = 0; i < data.length; i++) {
           row = data[i];
-          if ((row.Country || "").trim()) countries.push(row.Country.trim());
+          c = (row.Country || "").trim();
+          if (c) countries.push(c);
           gs = genresOf(row.Genres);
-          for (k = 0; k < gs.length; k++) genres.push(gs[k]);
+          for (k = 0; k < gs.length; k++) {
+            genres.push(gs[k]);
+            if (c) {
+              addMap(byCountry, c, gs[k]);
+              addMap(byGenre, gs[k], c);
+            }
+          }
         }
         if (data.length >= 200) { offset += data.length; next(); return; }
-        tagCache = { c: uniq(countries), g: uniq(genres) };
+        var ck, gk;
+        for (ck in byCountry) if (Object.prototype.hasOwnProperty.call(byCountry, ck))
+          byCountry[ck] = uniq(byCountry[ck]);
+        for (gk in byGenre) if (Object.prototype.hasOwnProperty.call(byGenre, gk))
+          byGenre[gk] = uniq(byGenre[gk]);
+        tagCache = { c: uniq(countries), g: uniq(genres), byC: byCountry, byG: byGenre };
         tagLoading = false;
         done(tagCache);
       }, true);
     }
     next();
+  }
+
+  /** Genre-Liste abhängig vom Land, Länder-Liste abhängig vom Genre. */
+  function refillSelects(preferC, preferG) {
+    if (!tagCache || !countrySel || !genreSel) return;
+    var c = preferC != null ? preferC : countrySel.value;
+    var g = preferG != null ? preferG : genreSel.value;
+    var countries = (g && tagCache.byG[g]) ? tagCache.byG[g] : tagCache.c;
+    var genres = (c && tagCache.byC[c]) ? tagCache.byC[c] : tagCache.g;
+    fill(countrySel, countries, "Alle Laender");
+    fill(genreSel, genres, "Alle Genres");
+    if (c && countries.indexOf(c) !== -1) countrySel.value = c;
+    else countrySel.value = "";
+    if (g && genres.indexOf(g) !== -1) genreSel.value = g;
+    else genreSel.value = "";
+  }
+
+  function onCountryChange() {
+    refillSelects(countrySel.value, genreSel.value);
+    apply();
+  }
+
+  function onGenreChange() {
+    refillSelects(countrySel.value, genreSel.value);
+    apply();
   }
 
   function ensureBar() {
@@ -119,10 +162,12 @@
       '<button type="button" id="traumFilterReset" class="traum-filter-reset">Reset</button>';
     countrySel = barEl.querySelector("#traumFilterCountry");
     genreSel = barEl.querySelector("#traumFilterGenre");
-    countrySel.onchange = apply;
-    genreSel.onchange = apply;
+    countrySel.onchange = onCountryChange;
+    genreSel.onchange = onGenreChange;
     barEl.querySelector("#traumFilterReset").onclick = function () {
-      countrySel.value = ""; genreSel.value = ""; apply();
+      countrySel.value = ""; genreSel.value = "";
+      refillSelects("", "");
+      apply();
     };
     return barEl;
   }
@@ -130,22 +175,24 @@
   function mountBar() {
     var bar = ensureBar();
     var host = document.getElementById("BrowseRadioFavoritesContainer") ||
-      document.getElementById("BrowseRadioFavoritesList");
+      document.getElementById("BrowseRadioFavoritesList") ||
+      document.querySelector("[id*='RadioFavorites']");
     if (!host) return false;
-    if (bar.parentNode !== host.parentNode || bar.nextSibling !== host) {
-      host.parentNode.insertBefore(bar, host);
+    var parent = host.parentNode;
+    if (!parent) return false;
+    if (bar.parentNode !== parent || bar.nextSibling !== host) {
+      parent.insertBefore(bar, host);
     }
     return true;
   }
 
   function syncSel() {
-    if (!countrySel || !genreSel || !app || !app.current) return;
+    if (!countrySel || !genreSel || !app || !app.current || !tagCache) return;
     var s = app.current.search || "";
     var cm = s.match(/\(Country contains '([^']*)'\)/);
     var gm = s.match(/\(Genres contains '([^']*)'\)/);
     var c = cm ? cm[1] : "", g = gm ? gm[1] : "";
-    if (countrySel.value !== c) countrySel.value = c;
-    if (genreSel.value !== g) genreSel.value = g;
+    refillSelects(c, g);
   }
 
   function tick() {
@@ -159,18 +206,14 @@
     if (!fav) { if (barEl) barEl.style.display = "none"; return; }
     if (!mountBar()) return;
     barEl.style.display = "";
-    loadTags(function (t) {
-      fill(countrySel, t.c, "Alle Laender");
-      fill(genreSel, t.g, "Alle Genres");
-      syncSel();
-    });
+    loadTags(function () { syncSel(); });
   }
 
   function loadCoverJs() {
     if (document.getElementById("traumCoverJs")) return;
     var s = document.createElement("script");
     s.id = "traumCoverJs";
-    s.src = "/traum/traum-cover.js?v=40";
+    s.src = "/traum/traum-cover.js?v=42";
     document.head.appendChild(s);
   }
 
