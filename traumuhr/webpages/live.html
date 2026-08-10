@@ -270,6 +270,10 @@
     btnPrev.onclick = () => step(-1);
     btnNext.onclick = () => step(1);
     refreshList();
+    // Auto-Dial-Wechsel (Automatik) — Name wie auf /video nachziehen
+    setInterval(() => {
+      if (!busy) refreshList().catch(() => {});
+    }, 3000);
 
     /* ——— Live audio mirror (tick / chime / alarm) ——— */
     const AUDIO_LS_KEY = 'traum_live_audio_on';
